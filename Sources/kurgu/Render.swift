@@ -1,0 +1,155 @@
+import AVFoundation
+import CoreImage
+import KurguCore
+
+func render(_ edit: Edit, to out: URL) async throws {
+    let problems = edit.problems()
+    if !problems.isEmpty { throw Failure("the edit has mistakes:\n- " + problems.joined(separator: "\n- ")) }
+    let source = URL(fileURLWithPath: edit.source)
+    guard FileManager.default.fileExists(atPath: source.path) else { throw Failure("cannot find \(edit.source)") }
+    if out.standardizedFileURL == source.standardizedFileURL { throw Failure("the result would replace your recording, choose another name") }
+    let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw Failure("this file has no picture") }
+    let sound = try await readSound(asset)
+    let spans = keepSpans(edit, sound.envelope())
+    let broken = brokenWords(edit, spans)
+    if !broken.isEmpty { throw Failure("these words would be cut in half: " + broken.map { "\($0.id) \($0.text)" }.joined(separator: ", ")) }
+    let set = edit.settings, fps = set.fps
+
+    // Picture: the kept spans one after another. All cuts are whole output frames.
+    let film = AVMutableComposition()
+    let track = film.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+    track.preferredTransform = try await video.load(.preferredTransform)
+    var starts: [Double] = []
+    var at = 0
+    func time(_ frame: Int) -> CMTime { CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps)) }
+    for s in spans {
+        let a = Int((s.start * Double(fps)).rounded()), b = Int((s.end * Double(fps)).rounded())
+        try track.insertTimeRange(CMTimeRange(start: time(a), end: time(b)), of: video, at: time(at))
+        starts.append(Double(at) / Double(fps))
+        at += b - a
+    }
+    let total = at
+
+    let faces = try await FaceTrack(asset, spans)
+    if faces.points.isEmpty { note("No face found, the crop stays in the middle.") }
+    let lines = set.captions ? captions(edit, spans) : []
+    let art = CaptionArt(set)
+    let W = Double(set.width), H = Double(set.height)
+
+    let look = try await AVMutableVideoComposition.videoComposition(with: film) { request in
+        let t = request.compositionTime.seconds
+        let i = max(0, (starts.firstIndex { $0 > t + 1e-6 } ?? starts.count) - 1)
+        var image = request.sourceImage
+        image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+        let w = image.extent.width, h = image.extent.height
+        let scale = max(W / w, H / h) * (i % 2 == 1 ? set.zoom : 1)
+        let face = faces.centre(spans[i].start + t - starts[i], in: spans[i]) ?? (0.5, 0.5)
+        // The face sits a little above the middle.
+        let x = min(max(face.x * w * scale - W / 2, 0), w * scale - W)
+        let y = min(max(face.y * h * scale - H * 0.58, 0), h * scale - H)
+        image = image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: scale, y: scale).concatenating(.init(translationX: -x, y: -y)))
+        if let line = lines.last(where: { $0.start <= t + 1e-6 }), t < line.end {
+            let active = line.words.lastIndex { $0.start <= t + 1e-6 } ?? 0
+            let caption = art.image(line.words.map(\.text), active: active)
+            let cy = min(max(H * (1 - set.captionY) - caption.extent.height / 2, 0), H - caption.extent.height)
+            image = caption.transformed(by: .init(translationX: ((W - caption.extent.width) / 2).rounded(), y: cy.rounded())).composited(over: image)
+        }
+        request.finish(with: image.cropped(to: CGRect(x: 0, y: 0, width: W, height: H)), context: nil)
+    }
+    look.renderSize = CGSize(width: W, height: H)
+    look.frameDuration = CMTime(value: 1, timescale: CMTimeScale(fps))
+    look.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
+    // HDR recordings come out as ordinary Rec. 709.
+    look.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+    look.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+    look.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+
+    // Sound: the same spans, cut on the sample, 6 ms fade on each side.
+    var mix = Sound([])
+    let step = Sound.rate / fps, fade = 288
+    mix.samples.reserveCapacity(2 * total * step)
+    for s in spans {
+        let a = Int((s.start * Double(fps)).rounded()) * Sound.rate / fps, b = Int((s.end * Double(fps)).rounded()) * Sound.rate / fps
+        let n = b - a
+        for k in 0..<n {
+            let edge = min(1, Float(min(k, n - 1 - k)) / Float(fade))
+            for c in 0..<2 { let p = 2 * (a + k) + c; mix.samples.append(p < sound.samples.count ? sound.samples[p] * edge : 0) }
+        }
+    }
+    mix.normalise(to: set.loudness)
+
+    try? FileManager.default.removeItem(at: out)
+    let writer = try AVAssetWriter(outputURL: out, fileType: out.pathExtension.lowercased() == "mov" ? .mov : .mp4)
+    writer.shouldOptimizeForNetworkUse = true
+    let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: set.width, AVVideoHeightKey: set.height,
+        AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                                    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
+        AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(W * H * Double(fps) * 0.12), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel],
+    ])
+    let voice = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+        AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Sound.rate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000])
+    writer.add(picture); writer.add(voice)
+    let reader = try AVAssetReader(asset: film)
+    let frames = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+    frames.videoComposition = look
+    frames.alwaysCopiesSampleData = false
+    reader.add(frames)
+    guard reader.startReading() else { throw reader.error ?? Failure("cannot read the picture") }
+    guard writer.startWriting() else { throw writer.error ?? Failure("cannot write \(out.path)") }
+    writer.startSession(atSourceTime: .zero)
+
+    let pictures = Supply(picture) { frames.copyNextSampleBuffer() }
+    let finished = mix
+    var sent = 0
+    let voices = Supply(voice) {
+        guard sent < finished.frames else { return nil }
+        let n = min(4800, finished.frames - sent)
+        defer { sent += n }
+        return pcm(finished, from: sent, count: n)
+    }
+    async let pictureDone: Void = pictures.run()
+    async let voiceDone: Void = voices.run()
+    _ = await (pictureDone, voiceDone)
+    if reader.status == .failed { writer.cancelWriting(); throw reader.error ?? Failure("the picture broke off") }
+    await writer.finishWriting()
+    guard writer.status == .completed else { throw writer.error ?? Failure("cannot finish \(out.path)") }
+    note(String(format: "%@  %.1f s, was %.1f s, %d cuts", out.path, Double(total) / Double(fps), edit.duration, max(0, spans.count - 1)))
+}
+
+/// Hands buffers to the writer on one private queue, which is what makes it safe to send across.
+private final class Supply: @unchecked Sendable {
+    private let input: AVAssetWriterInput
+    private let next: () -> CMSampleBuffer?
+    private var over = false
+    init(_ input: AVAssetWriterInput, _ next: @escaping () -> CMSampleBuffer?) { self.input = input; self.next = next }
+
+    func run() async {
+        await withCheckedContinuation { done in
+            input.requestMediaDataWhenReady(on: DispatchQueue(label: "kurgu.supply")) { [self] in
+                while !over, input.isReadyForMoreMediaData {
+                    if let buffer = next(), input.append(buffer) { continue }
+                    over = true; input.markAsFinished(); done.resume()
+                }
+            }
+        }
+    }
+}
+
+private func pcm(_ sound: Sound, from: Int, count: Int) -> CMSampleBuffer? {
+    var about = AudioStreamBasicDescription(mSampleRate: Double(Sound.rate), mFormatID: kAudioFormatLinearPCM,
+        mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, mBytesPerPacket: 8, mFramesPerPacket: 1, mBytesPerFrame: 8,
+        mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)
+    var format: CMAudioFormatDescription?
+    CMAudioFormatDescriptionCreate(allocator: nil, asbd: &about, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
+    var block: CMBlockBuffer?
+    CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: count * 8, blockAllocator: nil, customBlockSource: nil,
+        offsetToData: 0, dataLength: count * 8, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+    guard let block, let format else { return nil }
+    sound.samples.withUnsafeBufferPointer { _ = CMBlockBufferReplaceDataBytes(with: $0.baseAddress! + 2 * from, blockBuffer: block, offsetIntoDestination: 0, dataLength: count * 8) }
+    var buffer: CMSampleBuffer?
+    CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: count,
+        presentationTimeStamp: CMTime(value: CMTimeValue(from), timescale: CMTimeScale(Sound.rate)), packetDescriptions: nil, sampleBufferOut: &buffer)
+    return buffer
+}
