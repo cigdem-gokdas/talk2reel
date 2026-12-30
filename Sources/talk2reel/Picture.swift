@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import CoreImage
-import KurguCore
+import EditCore
 import Vision
 
 /// Follows the largest face, or the middle of the picture when there is none.

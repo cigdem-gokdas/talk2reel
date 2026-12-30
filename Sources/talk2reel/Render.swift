@@ -1,6 +1,6 @@
 import AVFoundation
 import CoreImage
-import KurguCore
+import EditCore
 
 func render(_ edit: Edit, to out: URL) async throws {
     let problems = edit.problems()
@@ -79,8 +79,12 @@ func render(_ edit: Edit, to out: URL) async throws {
     }
     mix.normalise(to: set.loudness)
 
-    try? FileManager.default.removeItem(at: out)
-    let writer = try AVAssetWriter(outputURL: out, fileType: out.pathExtension.lowercased() == "mov" ? .mov : .mp4)
+    // Written elsewhere and moved when complete, so nothing half done or left over lies beside the recording.
+    let files = FileManager.default
+    let desk = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: out, create: true)
+    defer { try? files.removeItem(at: desk) }
+    let draft = desk.appendingPathComponent("draft." + (out.pathExtension.isEmpty ? "mp4" : out.pathExtension))
+    let writer = try AVAssetWriter(outputURL: draft, fileType: out.pathExtension.lowercased() == "mov" ? .mov : .mp4)
     writer.shouldOptimizeForNetworkUse = true
     let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: set.width, AVVideoHeightKey: set.height,
@@ -115,6 +119,8 @@ func render(_ edit: Edit, to out: URL) async throws {
     if reader.status == .failed { writer.cancelWriting(); throw reader.error ?? Failure("the picture broke off") }
     await writer.finishWriting()
     guard writer.status == .completed else { throw writer.error ?? Failure("cannot finish \(out.path)") }
+    try? files.removeItem(at: out)
+    try files.moveItem(at: draft, to: out)
     note(String(format: "%@  %.1f s, was %.1f s, %d cuts", out.path, Double(total) / Double(fps), edit.duration, max(0, spans.count - 1)))
 }
 
@@ -127,7 +133,7 @@ private final class Supply: @unchecked Sendable {
 
     func run() async {
         await withCheckedContinuation { done in
-            input.requestMediaDataWhenReady(on: DispatchQueue(label: "kurgu.supply")) { [self] in
+            input.requestMediaDataWhenReady(on: DispatchQueue(label: "talk2reel.supply")) { [self] in
                 while !over, input.isReadyForMoreMediaData {
                     if let buffer = next(), input.append(buffer) { continue }
                     over = true; input.markAsFinished(); done.resume()

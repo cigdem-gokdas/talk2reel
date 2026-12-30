@@ -1,17 +1,17 @@
 ---
-name: kurgu
+name: talk2reel
 description: Cuts a talking video on the user's Mac into a captioned vertical video. Transcribes with Apple's speech model, removes silence, fillers and repeated sentences, follows the face into 9:16, burns in word-timed captions and evens the loudness. No ffmpeg, Whisper or API key. Use when the user gives a recording of someone talking and wants it edited, shortened, captioned or made into a Reel, Short or TikTok. Also for "videomu kurgula", "altyazı ekle", "boşlukları kes", "bunu reels yap".
 ---
 
-# Kurgu
+# talk2reel
 
-You are the editor. The tool hears, cuts and draws; you decide what stays. Run it as `bin/kurgu` from this folder. It needs macOS 26 and Apple's command line tools, and builds itself the first time.
+You are the editor. The tool hears, cuts and draws; you decide what stays. Run it as `bin/talk2reel` from this folder. It needs macOS 26 and Apple's command line tools, and builds itself the first time.
 
 Before the first run, tell the user once: the video and its sound stay on this Mac, but you read the transcript, so its text goes to Claude.
 
 ## Steps
 
-1. `bin/kurgu transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` beside the recording and prints the transcript. Use the language that is spoken; `bin/kurgu languages` lists them.
+1. `bin/talk2reel transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` beside the recording and prints the transcript. Use the language that is spoken; `bin/talk2reel languages` lists them.
 2. Read the transcript and choose the cuts. Silence is shortened without you.
    - `(sound 0.4s)` is a noise without a word, usually "ııı" or "um". Cut those under 0.9 s unless they sit inside a word that makes no sense without them.
    - A longer `(sound …)` may be speech the recogniser missed, laughter or music. Keep it and tell the user its time.
@@ -22,9 +22,9 @@ Before the first run, tell the user once: the video and its sound stay on this M
    - `cuts`: `[{"from": 12, "to": 15, "why": "repeated"}]`, item ids, both ends included.
    - `fixes`: `{"37": "Vikimedya"}` corrects a caption. The recogniser gets about one Turkish word in ten wrong, mostly names and endings. Fix what the context makes certain. Ask about names you cannot know.
    - `settings`: change only what the user asked for.
-4. `bin/kurgu show VIDEO.edit.json` prints the result with an `x` on every cut item. Read what is left as one text. If it does not read as speech, go back.
-5. `bin/kurgu render VIDEO.edit.json` writes `VIDEO.kurgu.mp4`. The recording is never changed.
-6. `bin/kurgu check VIDEO.edit.json VIDEO.kurgu.mp4`. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
+4. `bin/talk2reel show VIDEO.edit.json` prints the result with an `x` on every cut item. Read what is left as one text. If it does not read as speech, go back.
+5. `bin/talk2reel render VIDEO.edit.json` writes `VIDEO.reel.mp4`. The recording is never changed.
+6. `bin/talk2reel check VIDEO.edit.json VIDEO.reel.mp4`. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
 7. Tell the user the old and new length, what you cut and why, and every place you were unsure about. Ask them to watch it once before posting.
 
 ## Settings

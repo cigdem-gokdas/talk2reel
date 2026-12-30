@@ -1,5 +1,5 @@
 import AVFoundation
-import KurguCore
+import EditCore
 import Speech
 
 struct Failure: Error, CustomStringConvertible {
@@ -68,7 +68,7 @@ func recognise(_ sound: Sound, language: String) async throws -> [Item] {
             try await request.downloadAndInstall()
         }
     }
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("kurgu-\(UUID().uuidString).wav")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("talk2reel-\(UUID().uuidString).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     try writeWav(sound, url)
     let analyzer = SpeechAnalyzer(modules: [module])

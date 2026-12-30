@@ -1,16 +1,16 @@
 import AVFoundation
-import KurguCore
+import EditCore
 import Speech
 
 let help = """
-kurgu - cuts a talking video on this Mac
+talk2reel - cuts a talking video on this Mac
 
-  kurgu transcribe <video> [--language tr-TR] [--out video.edit.json]
-  kurgu show <video.edit.json>
-  kurgu render <video.edit.json> [--out video.kurgu.mp4]
-  kurgu check <video.edit.json> <result.mp4>
-  kurgu spans <video.edit.json>      the parts that stay, in seconds
-  kurgu languages
+  talk2reel transcribe <video> [--language tr-TR] [--out video.edit.json]
+  talk2reel show <video.edit.json>
+  talk2reel render <video.edit.json> [--out video.reel.mp4]
+  talk2reel check <video.edit.json> <result.mp4>
+  talk2reel spans <video.edit.json>      the parts that stay, in seconds
+  talk2reel languages
 """
 
 func load(_ path: String) throws -> Edit {
@@ -97,7 +97,7 @@ do {
     case "show": show(try load(try path(1)))
     case "render":
         let p = try path(1), edit = try load(p)
-        try await render(edit, to: URL(fileURLWithPath: out ?? URL(fileURLWithPath: edit.source).deletingPathExtension().path + ".kurgu.mp4"))
+        try await render(edit, to: URL(fileURLWithPath: out ?? URL(fileURLWithPath: edit.source).deletingPathExtension().path + ".reel.mp4"))
     case "check":
         if !(try await check(try load(try path(1)), URL(fileURLWithPath: try path(2)))) { exit(1) }
     case "spans":
@@ -108,4 +108,4 @@ do {
         print(await DictationTranscriber.supportedLocales.map { $0.identifier(.bcp47) }.sorted().joined(separator: "\n"))
     default: print(help)
     }
-} catch { note("kurgu: \(error)"); exit(1) }
+} catch { note("talk2reel: \(error)"); exit(1) }

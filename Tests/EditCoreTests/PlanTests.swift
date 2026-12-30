@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import KurguCore
+@testable import EditCore
 
 /// Sound level by hand: loud inside the given ranges, quiet elsewhere.
 func level(_ loud: [ClosedRange<Double>], length: Double) -> Envelope {
