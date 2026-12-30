@@ -11,7 +11,7 @@
 
 Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirsin. Ne dediğini okur, sessizlikleri, "ııı"ları ve iki kez başladığın cümleleri çıkarır; yüzünü takip eden, altyazısı kelime kelime yanan dikey bir video verir.
 
-Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 900 satır Swift. Videon Mac'inden çıkmaz.
+Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 1.100 satır Swift. Videon Mac'inden çıkmaz.
 
 **Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü. iPhone kaydıyla henüz denenmedi.
 

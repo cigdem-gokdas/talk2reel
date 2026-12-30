@@ -11,7 +11,7 @@
 
 For people who film themselves talking and dislike editing. You give Claude the recording. It reads what you said, takes out the silences, the "um"s and the sentences you started twice, and gives you back a vertical video that follows your face, with captions that light up word by word.
 
-The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 900 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
+The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 1,100 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
 
 **Experimental.** Measured on test videos and three conference talks. No iPhone recording has been tried yet.
 
