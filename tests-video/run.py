@@ -1,4 +1,5 @@
 """One test video, start to finish: transcribe, cut the hums and the repeated sentence, render, compare with the truth."""
+import os; os.environ["TALK2REEL_STYLE"] = "/nonexistent/style.json"  # tests start without habits
 import json, os, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, "..", ".build", "tv")
 talk2reel = os.path.join(here, "..", ".build", "release", "talk2reel"); kind = sys.argv[1]

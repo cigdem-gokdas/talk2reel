@@ -48,6 +48,20 @@ bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 
 Kesimlerin hepsi tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
 
+## Senin tarzın
+
+İlk sonucu istediğin gibi düzelt: bir cümleyi geri koy, altyazıyı kısalt, bir adı doğru yazdır. Video içine sinince söyle ya da şunu çalıştır:
+
+```bash
+bin/talk2reel learn ~/Movies/me.edit.json
+```
+
+İlk sonuçla seninkini karşılaştırıp farkı Mac'indeki `~/.talk2reel/style.json` dosyasına yazar. İki videoda yaptığın şey alışkanlık sayılır ve sonraki video onunla başlar: altyazının görünüşü, duraklamaların uzunluğu, adların yazılışı. Sürekli geri koyduğun kesimleri de adıyla söyler, Claude onları önermeyi bırakır. `bin/talk2reel style` hepsini gösterir; dosyayı silersen unutur.
+
+Tahmin etmez, sayar: arkasında eğitilmiş bir model yok, iki düzeltilmiş videodan önce hiçbir şey bilmez.
+
+Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı süreleriyle önerir, sen seçersin.
+
 ## Nasıl çalışır
 
 <picture>

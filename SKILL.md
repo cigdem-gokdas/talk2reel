@@ -12,7 +12,8 @@ Before the first run, tell the user once: the video and its sound stay on this M
 ## Steps
 
 1. `bin/talk2reel transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` beside the recording and prints the transcript. Use the language that is spoken; `bin/talk2reel languages` lists them.
-2. Read the transcript and choose the cuts. Silence is shortened without you.
+   If the person has a style, the edit starts from it. Read `bin/talk2reel style` too: it says which kinds of cut they put back and how they spell names. Their habits win over the advice below.
+2. Read the transcript and choose the cuts. Give every cut a `why` from this list, so habits can be counted: `um`, `repeated`, `false start`, `filler`, `off topic`, `moment`. Silence is shortened without you.
    - `(sound 0.4s)` is a noise without a word, usually "ııı" or "um". Cut those under 0.9 s unless they sit inside a word that makes no sense without them.
    - A longer `(sound …)` may be speech the recogniser missed, laughter or music. Keep it and tell the user its time.
    - When a sentence is said twice, keep the last complete one.
@@ -26,6 +27,13 @@ Before the first run, tell the user once: the video and its sound stay on this M
 5. `bin/talk2reel render VIDEO.edit.json` writes `VIDEO.reel.mp4`. The recording is never changed.
 6. `bin/talk2reel check VIDEO.edit.json VIDEO.reel.mp4`. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
 7. Tell the user the old and new length, what you cut and why, and every place you were unsure about. Ask them to watch it once before posting.
+8. Make the changes they ask for in `VIDEO.edit.json`, render again, and when they say it is right: `bin/talk2reel learn VIDEO.edit.json`. Tell them in one line what it learned. If they state a rule in words ("never cut my jokes"), add it to `~/.talk2reel/rules.md` and read that file before step 2.
+
+## The important moment of a longer recording
+
+When they want a short video out of a long one, do not cut evenly. Read the whole transcript and offer two or three moments of 20 to 60 seconds, each with its time, its first sentence and one line on why. Let them choose, then cut everything before and after it with the reason `moment`.
+
+A moment is worth offering when it stands on its own without the rest, opens with a claim, a question, a number or something going wrong, holds one thought, and ends where that thought ends. Say when nothing in the recording is like that. Never join two distant sentences so that they seem to answer each other.
 
 ## Settings
 

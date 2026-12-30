@@ -5,3 +5,4 @@
 *.edit.json
 .build.log
 __pycache__/
+*.proposal.json

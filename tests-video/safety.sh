@@ -1,7 +1,7 @@
 #!/bin/bash
 # The recording and other people's files must survive every way of naming the result.
 # Usage: tests-video/safety.sh VIDEO   (works on a copy)
-set -u
+set -u; export TALK2REEL_STYLE=/nonexistent/style.json
 tool="$(cd "$(dirname "$0")/.." && pwd)/bin/talk2reel"; box=$(mktemp -d); trap 'rm -rf "$box"' EXIT
 cp "$1" "$box/me.mov"; cd "$box" || exit 1
 bad=0; say() { if [ "$2" = 0 ]; then echo "ok    $1"; else echo "WRONG $1"; bad=1; fi; }

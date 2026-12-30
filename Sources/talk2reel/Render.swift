@@ -26,6 +26,9 @@ func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
     let spans = keepSpans(edit, sound.envelope())
     let broken = brokenWords(edit, spans)
     if !broken.isEmpty { throw Failure("these words would be cut in half: " + broken.map { "\($0.id) \($0.text)" }.joined(separator: ", ")) }
+    if let last = edit.items.last(where: { $0.kind == .word && !edit.isCut($0) }), last.end > edit.duration + 0.02 {
+        note(String(format: "The sound is longer than the picture. The end of \"%@\" is lost by %.2f s: listen to the last word.", last.text, last.end - edit.duration))
+    }
     let set = edit.settings, fps = set.fps
 
     // Picture: the kept spans one after another. All cuts are whole output frames.
@@ -95,6 +98,15 @@ func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
     let files = FileManager.default
     let desk = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: out, create: true)
     defer { try? files.removeItem(at: desk) }
+    // Stopped halfway (Ctrl-C), the half video goes too.
+    let stops = [SIGINT, SIGTERM].map { sig in
+        signal(sig, SIG_IGN)
+        let s = DispatchSource.makeSignalSource(signal: sig, queue: .global())
+        s.setEventHandler { try? FileManager.default.removeItem(at: desk); _exit(130) }
+        s.resume()
+        return s
+    }
+    defer { stops.forEach { $0.cancel() } }
     let draft = desk.appendingPathComponent("draft." + (out.pathExtension.isEmpty ? "mp4" : out.pathExtension))
     let writer = try AVAssetWriter(outputURL: draft, fileType: out.pathExtension.lowercased() == "mov" ? .mov : .mp4)
     writer.shouldOptimizeForNetworkUse = true

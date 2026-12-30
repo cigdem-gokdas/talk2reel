@@ -11,7 +11,26 @@ talk2reel - cuts a talking video on this Mac
   talk2reel check <video.edit.json> <result.mp4>
   talk2reel spans <video.edit.json>      the parts that stay, in seconds
   talk2reel languages
+  talk2reel learn <video.edit.json>      what you changed since the first render becomes your style
+  talk2reel style                        what it has learned; the file is ~/.talk2reel/style.json
 """
+
+/// The person's style. It stays on this Mac.
+let styleFile = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TALK2REEL_STYLE"] ?? NSHomeDirectory() + "/.talk2reel/style.json")
+func loadStyle() throws -> Style {
+    guard FileManager.default.fileExists(atPath: styleFile.path) else { return Style() }
+    do { return try JSONDecoder().decode(Style.self, from: Data(contentsOf: styleFile)) }
+    catch { throw Failure("\(styleFile.path) is damaged. Move it away to start again.") }
+}
+func save(_ value: some Encodable, _ url: URL) throws {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    try encoder.encode(value).write(to: url, options: .atomic)
+}
+/// me.edit.json -> me.proposal.json
+func proposal(of path: String) -> URL {
+    URL(fileURLWithPath: (path.hasSuffix(".edit.json") ? String(path.dropLast(10)) : path) + ".proposal.json")
+}
 
 func load(_ path: String) throws -> Edit {
     do {
@@ -94,18 +113,31 @@ do {
         guard FileManager.default.fileExists(atPath: url.path) else { throw Failure("cannot find \(url.path)") }
         let target = out ?? url.deletingPathExtension().path + ".edit.json"
         if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
-        let edit = try await transcribe(url, language: language)
+        let style = try loadStyle()
+        var edit = try await transcribe(url, language: language)
+        style.apply(to: &edit)
+        if !style.lessons.isEmpty { note("Starts from your style, learned from \(style.lessons.count) videos.") }
         var saved = edit
         // Beside the recording its name is enough, so the file does not tell where your folders are.
         if URL(fileURLWithPath: target).deletingLastPathComponent().standardizedFileURL == url.deletingLastPathComponent() { saved.source = url.lastPathComponent }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try encoder.encode(saved).write(to: URL(fileURLWithPath: target))
+        try save(saved, URL(fileURLWithPath: target))
         note("Wrote \(target)"); show(edit)
     case "show": show(try load(try path(1)))
     case "render":
         let p = try path(1), edit = try load(p)
         try await render(edit, to: URL(fileURLWithPath: out ?? URL(fileURLWithPath: edit.source).deletingPathExtension().path + ".reel.mp4"), replace: out == nil)
+        // The first render is the proposal. What the person changes afterwards is what can be learned.
+        if !FileManager.default.fileExists(atPath: proposal(of: p).path) { try save(edit, proposal(of: p)) }
+    case "learn":
+        let p = try path(1), first = proposal(of: p)
+        guard FileManager.default.fileExists(atPath: first.path) else { throw Failure("there is no \(first.lastPathComponent): it is written by the first render") }
+        var style = try loadStyle()
+        do { style.learn(try Lesson(proposal: try load(first.path), final: try load(p))) }
+        catch is Lesson.NotTheSame { throw Failure("\(first.lastPathComponent) belongs to another transcript of this video") }
+        try FileManager.default.createDirectory(at: styleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try save(style, styleFile)
+        print(style.summary())
+    case "style": print(try loadStyle().summary())
     case "check":
         if !(try await check(try load(try path(1)), URL(fileURLWithPath: try path(2)))) { exit(1) }
     case "spans":

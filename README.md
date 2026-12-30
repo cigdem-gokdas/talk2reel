@@ -81,6 +81,20 @@ Everything Claude decides is in one file, `me.edit.json`. You can change it by h
 
 `bin/talk2reel languages` lists the 54 languages and regions macOS can write down. Turkish is the one that was measured.
 
+## Your style
+
+Correct the first result as you like: put a sentence back, make the captions shorter, spell a name right. When the video is right, say so, or run:
+
+```bash
+bin/talk2reel learn ~/Movies/me.edit.json
+```
+
+It compares the first render with yours and writes the difference to `~/.talk2reel/style.json`, on your Mac. A thing you did in two videos is a habit, and the next video starts with it: caption look, length of pauses, spellings of names. Cuts you keep putting back are named, so Claude stops proposing them. `bin/talk2reel style` shows all of it, and deleting the file forgets it.
+
+It counts, it does not guess: there is no trained model behind it, and with fewer than two corrected videos it knows nothing.
+
+From a long recording Claude first offers two or three moments that stand on their own, with their times, and you choose.
+
 ## How it works
 
 <picture>
@@ -115,7 +129,7 @@ Everything Claude decides is in one file, `me.edit.json`. You can change it by h
 | How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render |
 
 ```bash
-swift test                                                   # 13 tests
+swift test                                                   # 17 tests
 mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .build/tv/make && swiftc -O tests-video/marks.swift -o .build/tv/marks
 .build/tv/make hdr .build/tv/hdr.mov && python3 tests-video/run.py hdr
 ```
