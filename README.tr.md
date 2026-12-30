@@ -24,18 +24,21 @@ Solda kayıt, sağda sonuçtan iki an. Konuşma 33 kesimle 198 saniyeden 165 san
 | Gereken | |
 |---|---|
 | macOS 26 ya da üstü | kullanılan konuşma tanıma bu sürümle geldi. macOS 27.2, M3, 8 GB'ta denendi |
-| Apple'ın komut satırı araçları | Swift derleyicisi içinde. `xcode-select --install`, ücretsiz, birkaç GB |
+| Apple işlemcili Mac | hazır indirme için. Intel Mac'te derlemek gerekir, orada denenmedi |
 | Claude Code | yalnız skill için. Komutlar onsuz da çalışır |
 
 ```bash
-git clone https://github.com/cigdem-gokdas/talk2reel ~/.claude/skills/talk2reel
+mkdir -p ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
+
+Bu, [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla.
 
 Sonra kaydının olduğu klasörde Claude Code'u aç ve yaz:
 
 > me.mov videomu kurgula, reels yap. Türkçe konuşuyorum.
 
-İlk çalıştırma aracı derler, yaklaşık 20 saniye. Bir dili ilk kez kullanınca macOS o dilin modelini Apple'dan indirebilir.
+Klonlanan kopya ilk çalıştırmada aracı derler, yaklaşık 20 saniye. Bir dili ilk kez kullanınca macOS o dilin modelini Apple'dan indirebilir.
 
 Claude olmadan:
 

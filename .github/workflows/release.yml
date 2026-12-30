@@ -1,0 +1,35 @@
+# A tag such as v1.0.0 puts the finished skill on the release page.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["bin/**", "tools/package.sh", "Sources/**", "Package.swift", ".github/workflows/release.yml"]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skill
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: skill
+          path: files
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "$GITHUB_REF_NAME" --notes-file docs/release.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

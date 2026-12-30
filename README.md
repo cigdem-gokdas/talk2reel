@@ -24,18 +24,21 @@ Left, the recording. Right, two moments of the result. The talk went from 198 to
 | You need | |
 |---|---|
 | macOS 26 or later | the speech recogniser it uses arrived with that version. Tested on macOS 27.2, M3, 8 GB |
-| Apple's command line tools | they hold the Swift compiler. `xcode-select --install`, free, a few GB |
+| A Mac with an Apple chip | for the ready download. An Intel Mac has to build it and has not been tried |
 | Claude Code | only for the skill. The commands work without it |
 
 ```bash
-git clone https://github.com/cigdem-gokdas/talk2reel ~/.claude/skills/talk2reel
+mkdir -p ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
+
+That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
 
 Then open Claude Code where your recording is and say:
 
 > Edit me.mov into a reel. I speak Turkish.
 
-The first run builds the tool, about 20 seconds. The first time you use a language, macOS may fetch its speech model from Apple.
+A clone builds the tool on its first run, about 20 seconds. The first time you use a language, macOS may fetch its speech model from Apple.
 
 Without Claude:
 
