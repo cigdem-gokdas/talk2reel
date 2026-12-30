@@ -59,6 +59,12 @@ public func keepSpans(_ edit: Edit, _ env: Envelope) -> [Span] {
         // Between a kept and a cut item: near the kept one, or at the quietest point if they touch.
         func border(after: Bool) -> Double {
             if gap >= 2 * pad { return after ? p.end + pad : item.start - pad }
+            // A hum that runs into a word has no clear border. A trace of the hum is better than a clipped syllable.
+            let gone = after ? item : p
+            if gone.kind == .sound {
+                let into = max(0, min(0.08, (gone.end - gone.start) / 2))
+                return after ? max(p.end + pad / 2, gone.start + into) : min(item.start - pad / 2, gone.end - into)
+            }
             if gap > 0.02 { return p.end + gap / 2 }
             // 15 ms here plus half a frame of rounding stays under one frame.
             let touch = (p.end + item.start) / 2

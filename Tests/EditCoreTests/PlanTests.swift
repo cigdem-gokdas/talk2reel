@@ -103,3 +103,10 @@ func edit(_ items: [Item], length: Double) -> Edit { Edit(source: "x.mov", langu
     #expect(joinPieces("katılımcı", "larımız", language: "tr-TR") == "katılımcılarımız")
     #expect(joinPieces("2", "0", language: "tr-TR") == "20" && joinPieces("1", "1", language: "tr-TR") == "11")
 }
+
+@Test func wordKeepsACushionInsideACutHum() {
+    var e = edit([word(1, "ama", 0.5, 1), Item(id: 2, kind: .sound, text: "", start: 1, end: 1.6), word(3, "sonra", 1.6, 2)], length: 3)
+    e.cuts = [Cut(from: 2, to: 2)]
+    let s = keepSpans(e, level([0.5...2], length: 3))
+    #expect(s.count == 2 && s[0].end >= 1.06 && s[0].end <= 1.12 && s[1].start <= 1.54 && s[1].start >= 1.48)
+}
