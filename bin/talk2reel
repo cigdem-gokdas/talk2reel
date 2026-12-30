@@ -1,10 +1,18 @@
 #!/bin/sh
-# Builds talk2reel the first time, then runs it.
+# Runs talk2reel. A clone builds it the first time.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)
 if [ "${major:-0}" -lt 26 ]; then
   echo "talk2reel needs macOS 26 or later, for Apple's speech model. This is ${major:-not a Mac}." >&2; exit 1
+fi
+# A release brings the finished tool, so nothing has to be built.
+ready="$here/libexec/talk2reel"
+if [ -x "$ready" ]; then
+  if [ "$(uname -m)" != arm64 ]; then
+    echo "This download is for a Mac with an Apple chip. On an Intel Mac clone the repository instead." >&2; exit 1
+  fi
+  exec "$ready" "$@"
 fi
 if ! xcrun --find swift >/dev/null 2>&1; then
   echo "talk2reel needs Apple's command line tools. Install them with: xcode-select --install" >&2; exit 1

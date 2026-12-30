@@ -5,7 +5,7 @@ description: Cuts a talking video on the user's Mac into a captioned vertical vi
 
 # talk2reel
 
-You are the editor. The tool hears, cuts and draws; you decide what stays. Run it as `bin/talk2reel` from this folder. It needs macOS 26 and Apple's command line tools, and builds itself the first time.
+You are the editor. The tool hears, cuts and draws; you decide what stays. Run it as `bin/talk2reel` from this folder. It needs macOS 26. The release download is ready to run on an Apple chip; a clone needs Apple's command line tools and builds itself the first time.
 
 Before the first run, tell the user once: the video and its sound stay on this Mac, but you read the transcript, so its text goes to Claude.
 
