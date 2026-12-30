@@ -13,7 +13,7 @@ Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirs
 
 Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 900 satır Swift. Videon Mac'inden çıkmaz.
 
-**Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü, henüz çok kişinin telefonunda denenmedi.
+**Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü. iPhone kaydıyla henüz denenmedi.
 
 <img src="docs/talk.webp" width="860" alt="Solda kürsüde konuşan birinin geniş çekimi. Sağda ondan çıkan iki dikey kare: yüzü ortada, altyazıda söylenen kelime sarı">
 
@@ -46,7 +46,7 @@ bin/talk2reel render ~/Movies/me.edit.json                   # me.reel.mp4 yazar
 bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
-Kesimlerin hepsi tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydına dokunulmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
+Kesimlerin hepsi tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
 
 ## Nasıl çalışır
 

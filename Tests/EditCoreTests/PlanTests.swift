@@ -110,3 +110,19 @@ func edit(_ items: [Item], length: Double) -> Edit { Edit(source: "x.mov", langu
     let s = keepSpans(e, level([0.5...2], length: 3))
     #expect(s.count == 2 && s[0].end >= 1.06 && s[0].end <= 1.12 && s[1].start <= 1.54 && s[1].start >= 1.48)
 }
+
+@Test(arguments: [24, 25, 30, 50, 60, 120]) func cutsBetweenTouchingWordsHoldAtAnyFrameRate(fps: Int) {
+    for shift in 0..<40 {
+        let t = 1 + Double(shift) * 0.0013
+        var e = edit([word(1, "bir", 0.5, t), word(2, "iki", t, t + 0.4), word(3, "üç", t + 0.4, t + 0.9)], length: 3)
+        e.settings.fps = fps; e.cuts = [Cut(from: 2, to: 2)]
+        #expect(brokenWords(e, keepSpans(e, level([0.5...(t + 0.9)], length: 3))).isEmpty)
+    }
+}
+
+@Test func soundALittleLongerThanThePictureIsFine() {
+    let e = edit([word(1, "son", 4.8, 5.2)], length: 5.14)
+    #expect(brokenWords(e, keepSpans(e, level([4.8...5.2], length: 5.2))).isEmpty)
+    let far = edit([word(1, "son", 4.8, 5.6)], length: 5.14)
+    #expect(brokenWords(far, keepSpans(far, level([4.8...5.6], length: 5.6))).count == 1)
+}

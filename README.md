@@ -13,7 +13,7 @@ For people who film themselves talking and dislike editing. You give Claude the 
 
 The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 900 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
 
-**Experimental.** Measured on test videos and three conference talks, not yet on many people's phones.
+**Experimental.** Measured on test videos and three conference talks. No iPhone recording has been tried yet.
 
 <img src="docs/talk.webp" width="860" alt="Left: a wide shot of a man speaking at a lectern. Right: two vertical frames made from it, his face in the middle, with Turkish captions, the word being said in yellow">
 
@@ -53,7 +53,7 @@ What you see, from a test video with a computer voice:
    8.1  [10]çamuru [11]yorulmak [12]düşündüğümden [13]çok [14]daha [15]zordu | 2.1s |
 
 ok    length 20.50 s, planned 20.50 s
-ok    0 words cut in half
+ok    0 words cut in half by the plan
 ok    loudness -14.0 LUFS, asked -14.0
 ok    highest peak -2.5 dBFS
 ok    0 captions too long for the picture
@@ -62,7 +62,7 @@ ok    heard again: 0.0% of the words differ. Beside cuts 0 of 10, elsewhere 0 of
 
 ## Say what stays
 
-Everything Claude decides is in one file, `me.edit.json`. You can change it by hand and render again. Your recording is never touched.
+Everything Claude decides is in one file, `me.edit.json`. You can change it by hand and render again. Your recording is only read: a result that would land on it, or on any file under a name you chose, is refused.
 
 | Field | |
 |---|---|
@@ -115,7 +115,7 @@ Everything Claude decides is in one file, `me.edit.json`. You can change it by h
 | How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render |
 
 ```bash
-swift test                                                   # 11 tests
+swift test                                                   # 13 tests
 mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .build/tv/make && swiftc -O tests-video/marks.swift -o .build/tv/marks
 .build/tv/make hdr .build/tv/hdr.mov && python3 tests-video/run.py hdr
 ```

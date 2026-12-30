@@ -14,7 +14,12 @@ talk2reel - cuts a talking video on this Mac
 """
 
 func load(_ path: String) throws -> Edit {
-    do { return try JSONDecoder().decode(Edit.self, from: Data(contentsOf: URL(fileURLWithPath: path))) }
+    do {
+        var edit = try JSONDecoder().decode(Edit.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        // A name without a folder means: beside the edit.
+        edit.source = URL(fileURLWithPath: edit.source, relativeTo: URL(fileURLWithPath: path).deletingLastPathComponent()).standardizedFileURL.path
+        return edit
+    }
     catch let e as DecodingError { throw Failure("\(path) is not a valid edit: \(e)") }
 }
 
@@ -49,7 +54,7 @@ func check(_ edit: Edit, _ result: URL) async throws -> Bool {
     let real = try await video.load(.timeRange).duration.seconds
     line(abs(real - wanted) < 0.04, String(format: "length %.2f s, planned %.2f s", real, wanted))
     let broken = brokenWords(edit, spans)
-    line(broken.isEmpty, "\(broken.count) words cut in half")
+    line(broken.isEmpty, "\(broken.count) words cut in half by the plan")
     let level = sound.loudness() ?? -99
     line(abs(level - edit.settings.loudness) <= 1.5, String(format: "loudness %.1f LUFS, asked %.1f", level, edit.settings.loudness))
     line(sound.peak <= -0.5, String(format: "highest peak %.1f dBFS", sound.peak))
@@ -90,14 +95,17 @@ do {
         let target = out ?? url.deletingPathExtension().path + ".edit.json"
         if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
         let edit = try await transcribe(url, language: language)
+        var saved = edit
+        // Beside the recording its name is enough, so the file does not tell where your folders are.
+        if URL(fileURLWithPath: target).deletingLastPathComponent().standardizedFileURL == url.deletingLastPathComponent() { saved.source = url.lastPathComponent }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try encoder.encode(edit).write(to: URL(fileURLWithPath: target))
+        try encoder.encode(saved).write(to: URL(fileURLWithPath: target))
         note("Wrote \(target)"); show(edit)
     case "show": show(try load(try path(1)))
     case "render":
         let p = try path(1), edit = try load(p)
-        try await render(edit, to: URL(fileURLWithPath: out ?? URL(fileURLWithPath: edit.source).deletingPathExtension().path + ".reel.mp4"))
+        try await render(edit, to: URL(fileURLWithPath: out ?? URL(fileURLWithPath: edit.source).deletingPathExtension().path + ".reel.mp4"), replace: out == nil)
     case "check":
         if !(try await check(try load(try path(1)), URL(fileURLWithPath: try path(2)))) { exit(1) }
     case "spans":

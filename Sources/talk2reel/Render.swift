@@ -2,12 +2,24 @@ import AVFoundation
 import CoreImage
 import EditCore
 
-func render(_ edit: Edit, to out: URL) async throws {
+/// The same file on the disk, whatever the spelling: capitals, symbolic links and hard links included.
+func sameFile(_ a: URL, _ b: URL) -> Bool {
+    func id(_ u: URL) -> NSObjectProtocol? { try? u.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier }
+    if let x = id(a), let y = id(b) { return x.isEqual(y) }
+    return a.standardizedFileURL.path.lowercased() == b.standardizedFileURL.path.lowercased()
+}
+
+/// `replace` is only for the name this tool chose itself. A file that was there under a chosen name stays.
+func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
     let problems = edit.problems()
     if !problems.isEmpty { throw Failure("the edit has mistakes:\n- " + problems.joined(separator: "\n- ")) }
     let source = URL(fileURLWithPath: edit.source)
     guard FileManager.default.fileExists(atPath: source.path) else { throw Failure("cannot find \(edit.source)") }
-    if out.standardizedFileURL == source.standardizedFileURL { throw Failure("the result would replace your recording, choose another name") }
+    func mayWrite() throws {
+        if sameFile(out, source) { throw Failure("the result would replace your recording, choose another name") }
+        if !replace, FileManager.default.fileExists(atPath: out.path) { throw Failure("\(out.path) exists already. Rename it or choose another name with --out") }
+    }
+    try mayWrite()
     let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw Failure("this file has no picture") }
     let sound = try await readSound(asset)
@@ -119,6 +131,7 @@ func render(_ edit: Edit, to out: URL) async throws {
     if reader.status == .failed { writer.cancelWriting(); throw reader.error ?? Failure("the picture broke off") }
     await writer.finishWriting()
     guard writer.status == .completed else { throw writer.error ?? Failure("cannot finish \(out.path)") }
+    try mayWrite()
     try? files.removeItem(at: out)
     try files.moveItem(at: draft, to: out)
     note(String(format: "%@  %.1f s, was %.1f s, %d cuts", out.path, Double(total) / Double(fps), edit.duration, max(0, spans.count - 1)))

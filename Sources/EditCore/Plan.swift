@@ -66,9 +66,10 @@ public func keepSpans(_ edit: Edit, _ env: Envelope) -> [Span] {
                 return after ? max(p.end + pad / 2, gone.start + into) : min(item.start - pad / 2, gone.end - into)
             }
             if gap > 0.02 { return p.end + gap / 2 }
-            // 15 ms here plus half a frame of rounding stays under one frame.
+            // This plus half a frame of rounding stays under one frame, at any frame rate.
+            let reach = min(0.015, 0.45 / Double(edit.settings.fps))
             let touch = (p.end + item.start) / 2
-            return env.quietest(touch - 0.015, touch + 0.015)
+            return env.quietest(touch - reach, touch + reach)
         }
         switch (open != nil, cut) {
         case (true, false):
@@ -107,11 +108,13 @@ public func outputTime(_ t: Double, _ spans: [Span]) -> Double? {
 }
 
 /// Kept words that lose more than one frame at a cut. Should always be empty.
+/// Some cameras record sound a little longer than the picture: the end of a last word beyond it does not count.
 public func brokenWords(_ edit: Edit, _ spans: [Span]) -> [Item] {
     let frame = 1 / Double(edit.settings.fps)
     return edit.items.filter { item in
-        item.kind == .word && !edit.isCut(item)
-            && !spans.contains { $0.start <= item.start + frame && $0.end >= item.end - frame }
+        let end = item.end - edit.duration < 0.15 ? min(item.end, edit.duration) : item.end
+        return item.kind == .word && !edit.isCut(item)
+            && !spans.contains { $0.start <= item.start + frame && $0.end >= end - frame - 1e-9 }
     }
 }
 

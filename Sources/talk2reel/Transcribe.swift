@@ -98,7 +98,10 @@ func recognise(_ sound: Sound, language: String) async throws -> [Item] {
         }
         return words
     }
-    if let last = try await analyzer.analyzeSequence(from: AVAudioFile(forReading: url)) {
+    // Once open, the file needs no name: no copy of the voice stays behind, even if this is stopped halfway.
+    let voice = try AVAudioFile(forReading: url)
+    try? FileManager.default.removeItem(at: url)
+    if let last = try await analyzer.analyzeSequence(from: voice) {
         try await analyzer.finalizeAndFinish(through: last)
     } else { await analyzer.cancelAndFinishNow() }
     return try await collect.value
