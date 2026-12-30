@@ -86,7 +86,9 @@ func recognise(_ sound: Sound, language: String) async throws -> [Item] {
                 var at = time.start.seconds
                 for (i, p) in parts.enumerated() {
                     let end = at + time.duration.seconds * Double(p.count) / letters
-                    if i == 0, open, !raw.first!.isWhitespace, let last = words.last, at - last.end < 0.3 {
+                    if !p.contains(where: { $0.isLetter || $0.isNumber }), !words.isEmpty {
+                        words[words.count - 1].text += p   // a full stop on its own belongs to the word before
+                    } else if i == 0, open, !raw.first!.isWhitespace, let last = words.last, at - last.end < 0.3 {
                         words[words.count - 1].text = joinPieces(last.text, p, language: language); words[words.count - 1].end = end
                     } else { words.append(Item(id: 0, kind: .word, text: p, start: at, end: end)) }
                     at = end

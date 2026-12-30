@@ -4,3 +4,4 @@
 *.mp4
 *.edit.json
 .build.log
+__pycache__/
