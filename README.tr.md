@@ -75,6 +75,6 @@ Kesimlerin hepsi tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden 
 - Tek konuşmacı, tek kayıt. Müzik ve üst görüntü yok. Kayıt 30 dakikayı geçmesin.
 - **Mac'inden ne çıkar:** Claude ile kullanırsan söylediklerinin metni Claude'a gider, çünkü kesimleri o seçer. Görüntü ve ses gitmez.
 
-Kodu Çiğdem Gökdaş'la birlikte Claude Opus yazdı; hedefi ve yönü Çiğdem belirliyor. Bozulan bir şey olursa `check` çıktısıyla [issue aç](https://github.com/cigdem-gokdas/talk2reel/issues).
+Çiğdem Gökdaş, Claude Code ile yaptı. Bozulan bir şey olursa `check` çıktısıyla [issue aç](https://github.com/cigdem-gokdas/talk2reel/issues).
 
 [Apache 2.0](LICENSE). Görseldeki konuşma: [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm), Wikimedians of Turkic Languages User Group, CC BY 3.0; burada kırpıldı ve altyazı eklendi.

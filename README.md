@@ -127,6 +127,6 @@ mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .buil
 - The sound is held in memory: keep recordings under 30 minutes.
 - **What leaves your Mac:** with Claude, the text of what you said goes to Claude, because Claude chooses the cuts. Picture and sound do not. Without Claude, nothing.
 
-The code was written by Claude Opus with Çiğdem Gökdaş, who set the goal and decides where it goes. Something broke? [Open an issue](https://github.com/cigdem-gokdas/talk2reel/issues) with the output of `check`.
+Built by Çiğdem Gökdaş with Claude Code. Something broke? [Open an issue](https://github.com/cigdem-gokdas/talk2reel/issues) with the output of `check`.
 
 [Apache 2.0](LICENSE). The pictured talk is [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm) by the Wikimedians of Turkic Languages User Group, CC BY 3.0, cropped and captioned here.
