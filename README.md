@@ -167,7 +167,7 @@ It counts and keeps your sentences; there is no trained model behind it. From a 
 | Are sentences clipped? | 0 of 20 in those videos, against the times they were made with |
 | How often is a Turkish word wrong? | 10.9% of 2,166 words read by people ([FLEURS](https://huggingface.co/datasets/google/fleurs), 124 clips, 25 minutes). By letter 3.3% |
 | Do cuts harm real speech? | In 10 minutes of three talks, a second listening missed 8.9% of the words beside cuts and 5.5% of the others. So a little: listen to the cuts |
-| How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render. 22 s of video with a photo, two graphics and music: 9 s |
+| How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render. 22 s of video with a photo, two graphics and music: 12 s |
 | Does it read an old video right? | On one of its own results: caption height 0.70 (true 0.70), 4 words (4), size 81 (82). Silences come out too long when the room is noisy, and quiet music is only suspected |
 | Do the additions work? | 1 January 2027: every transition, place and graphic in a vertical and a wide test video, music 18 LU under the voice |
 

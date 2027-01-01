@@ -101,7 +101,7 @@ Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kay
 | Cümle yarım kalıyor mu? | bu videolarda 20 cümlenin 0'ı |
 | Türkçe kelime ne kadar yanlış? | insanların okuduğu 2.166 kelimede %10,9 ([FLEURS](https://huggingface.co/datasets/google/fleurs)), harfte %3,3 |
 | Kesim gerçek konuşmayı bozuyor mu? | üç konuşmanın 10 dakikasında, yeniden dinleyince kesim yanındaki kelimelerin %8,9'u, diğerlerinin %5,5'i farklı çıktı. Yani biraz: kesim yerlerini dinle |
-| Ne kadar sürüyor? | 3 dakikalık konuşma: döküm 12, işleme 38 saniye. Bir fotoğraf, iki grafik ve müzikli 22 saniyelik video: 9 saniye |
+| Ne kadar sürüyor? | 3 dakikalık konuşma: döküm 12, işleme 38 saniye. Bir fotoğraf, iki grafik ve müzikli 22 saniyelik video: 12 saniye |
 | Eski videoyu doğru okuyor mu? | kendi sonuçlarından birinde altyazının yeri 0,70 (doğrusu 0,70), 4 kelime (4), boyut 81 (82). Gürültülü yerde sessizlikleri uzun ölçüyor, kısık müzikten yalnız şüpheleniyor |
 
 ## Sınırlar
