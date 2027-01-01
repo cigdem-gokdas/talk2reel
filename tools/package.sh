@@ -6,7 +6,7 @@ swift build -c release
 work=$(mktemp -d); trap 'rm -r "$work"' EXIT
 skill="$work/pack/talk2reel"
 mkdir -p "$skill/bin" "$skill/libexec" "$work/try" dist
-cp SKILL.md README.md README.tr.md LICENSE "$skill/"
+cp SKILL.md README.md README.tr.md LICENSE NOTICE "$skill/"
 cp -R graphics "$skill/"
 cp bin/talk2reel "$skill/bin/"
 cp .build/release/talk2reel "$skill/libexec/"

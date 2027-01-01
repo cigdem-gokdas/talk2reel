@@ -28,6 +28,8 @@ Style
 Other
   talk2reel spans <video.edit.json>      the parts that stay, in seconds
   talk2reel languages
+
+Made by Çiğdem Gökdaş, https://github.com/cigdem-gokdas/talk2reel, Apache 2.0
 """
 
 /// The person's style. It stays on this Mac.

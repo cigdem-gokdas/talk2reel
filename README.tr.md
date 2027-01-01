@@ -131,4 +131,6 @@ Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kay
 
 Çiğdem Gökdaş, Claude Code ile yaptı. Bozulan bir şey olursa `check` çıktısıyla [issue aç](https://github.com/cigdem-gokdas/talk2reel/issues).
 
-[Apache 2.0](LICENSE). Görseldeki konuşma: [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm), Wikimedians of Turkic Languages User Group, CC BY 3.0; burada kurgulandı. İçindeki fotoğraf: [View of the Maiden Tower](https://www.flickr.com/photos/45188029@N07/5197972911), The Puzzler, CC BY 2.0.
+[Apache 2.0](LICENSE): kullanabilir, değiştirebilir, onunla yaptığını satabilirsin. Kodu bir fork'ta ya da kendi ürününün içinde dağıtırsan adımın ve bu adresin yazdığı [NOTICE](NOTICE) dosyası onunla kalmalı. Kurguladığın videolarda ad geçmesi gerekmez.
+
+Görseldeki konuşma: [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm), Wikimedians of Turkic Languages User Group, CC BY 3.0; burada kurgulandı. İçindeki fotoğraf: [View of the Maiden Tower](https://www.flickr.com/photos/45188029@N07/5197972911), The Puzzler, CC BY 2.0.
