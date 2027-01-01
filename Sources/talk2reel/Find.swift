@@ -114,7 +114,7 @@ func find(_ words: String, music: Bool) async throws {
             seen.append((i, f.id))
         }
         let page = lastSearch.deletingLastPathComponent().appendingPathComponent("found.jpg")
-        if !seen.isEmpty { try writeSheet(seen, to: page); print("\nSee them: \(page.path)") }
+        if !seen.isEmpty { try writeSheet(seen, to: page); print("\nSee them: \(page.path)" + (seen.count < all.count ? "  (only \(seen.map(\.1).joined(separator: ", ")) could be opened)" : "")) }
     }
     print("\nFetch one with: talk2reel get <number> <video.edit.json>")
 }

@@ -37,7 +37,7 @@ func writeSheet(_ cells: [(CGImage, String)], to out: URL) throws {
 final class Listener: NSObject, SNResultsObserving {
     private(set) var heard: [(time: Double, seconds: Double, name: String, sure: Double, music: Double)] = []
     func request(_ r: SNRequest, didProduce result: SNResult) {
-        guard let r = result as? SNClassificationResult, let best = r.classifications.first(where: { $0.identifier != "speech" }) else { return }
+        guard let r = result as? SNClassificationResult, let best = r.classifications.first(where: { Self.hasName($0.identifier) }) else { return }
         heard.append((r.timeRange.start.seconds, r.timeRange.duration.seconds, best.identifier, best.confidence, r.classification(forIdentifier: "music")?.confidence ?? 0))
     }
     static func listen(_ sound: Sound) throws -> Listener {
@@ -49,10 +49,12 @@ final class Listener: NSObject, SNResultsObserving {
         file.analyze()
         return ear
     }
-    /// A name for a sound without a word, when the classifier is sure.
+    /// A name for a sound without a word, when the classifier is sure. Only what helps to decide: for an "ııı" it likes to guess an instrument.
+    private static let telling = ["laugh", "chuckle", "giggl", "applause", "clapping", "cheering", "crowd", "singing", "cough", "sneeze", "sigh", "crying", "breathing"]
+    private static func hasName(_ n: String) -> Bool { telling.contains { n.contains($0) } }
     func name(_ a: Double, _ b: Double) -> String? {
         let m = (a + b) / 2
-        let near = heard.filter { $0.time <= m && m <= $0.time + $0.seconds && $0.sure > 0.5 }.max { $0.sure < $1.sure }
+        let near = heard.filter { $0.time <= m && m <= $0.time + $0.seconds && $0.sure > 0.5 && Self.hasName($0.name) }.max { $0.sure < $1.sure }
         return near.map { $0.name.replacingOccurrences(of: "_", with: " ") }
     }
 }
