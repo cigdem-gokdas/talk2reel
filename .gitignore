@@ -7,3 +7,5 @@
 __pycache__/
 *.proposal.json
 dist/
+*.assets/
+*.look.jpg

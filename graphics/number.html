@@ -1,0 +1,7 @@
+<!-- A number that counts up. data: value (such as 1250 or 3,5), before, after (such as % or TL), label -->
+<meta charset="utf-8"><body><script src="kit.js"></script><style>#stage { text-align: center } .n { font-size: calc(31 * var(--u)); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap } .b { height: calc(1.6 * var(--u)); border-radius: 9em; background: var(--accent); margin: calc(3 * var(--u)) auto; }</style><script>
+const text = data.value || '0', comma = text.includes(','), v = parseFloat(text.replace(',', '.')) || 0, digits = (text.split(/[.,]/)[1] || '').length;
+const show = x => (data.before || '') + (comma ? x.toFixed(digits).replace('.', ',') : digits ? x.toFixed(digits) : Math.round(x).toLocaleString(data.language || 'tr-TR')) + (data.after || '');
+const n = el('div', 'n', show(v)), b = el('div', 'b'), l = el('div', 'small', data.label || ''); l.style.opacity = 1; fit();
+function draw(t) { const k = E(t / .9); n.textContent = show(v * k); see(n, E(t / .3)); b.style.width = 46 * k + '%'; see(l, E((t - .25) / .4)) }
+</script>

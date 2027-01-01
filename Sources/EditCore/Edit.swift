@@ -38,7 +38,83 @@ public struct Settings: Codable, Equatable, Sendable {
     public var captionY = 0.70
     public var captionColor = "#FFFFFF"
     public var captionActive = "#FFE08A"
+    /// A font on this Mac. Empty is the rounded system font.
+    public var captionFont = ""
+    public var captionUpper = false
+    /// Colour of a plate behind the caption. Empty is an outline instead.
+    public var captionBox = ""
+    /// Colours of the recording: none, warm, cool, vivid, soft, mono.
+    public var look = "none"
+    /// Colours of the drawn graphics.
+    public var paper = "#FFF8EC"
+    public var ink = "#2F2A26"
+    public var accent = "#FFD27A"
     public init() {}
+
+    /// One setting by its name, so style rules, habits and files all go through the same list.
+    public struct Field: @unchecked Sendable {
+        public let name: String
+        public let get: (Settings) -> String
+        let set: (inout Settings, String) -> Bool
+        let read: (inout Settings, KeyedDecodingContainer<Name>) throws -> Void
+        init<V: LosslessStringConvertible & Codable>(_ name: String, _ key: WritableKeyPath<Settings, V>) {
+            self.name = name
+            get = { String($0[keyPath: key]) }
+            set = { s, text in guard let v = V(text) else { return false }; s[keyPath: key] = v; return true }
+            read = { s, c in if let v = try c.decodeIfPresent(V.self, forKey: Name(name)) { s[keyPath: key] = v } }
+        }
+    }
+    public static let fields: [Field] = [
+        Field("width", \.width), Field("height", \.height), Field("fps", \.fps), Field("maxPause", \.maxPause), Field("zoom", \.zoom),
+        Field("loudness", \.loudness), Field("captions", \.captions), Field("captionWords", \.captionWords), Field("captionSize", \.captionSize),
+        Field("captionY", \.captionY), Field("captionColor", \.captionColor), Field("captionActive", \.captionActive), Field("captionFont", \.captionFont),
+        Field("captionUpper", \.captionUpper), Field("captionBox", \.captionBox), Field("look", \.look), Field("paper", \.paper), Field("ink", \.ink), Field("accent", \.accent),
+    ]
+    public subscript(name: String) -> String? { Settings.fields.first { $0.name == name }?.get(self) }
+    /// False when there is no such setting or the value does not fit it.
+    @discardableResult public mutating func set(_ name: String, _ value: String) -> Bool {
+        Settings.fields.first { $0.name == name }?.set(&self, value) ?? false
+    }
+    /// What is left out keeps its default, so older files still open. A misspelled name is an error, not a silent nothing.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.only(Settings.fields.map(\.name))
+        for f in Settings.fields { try f.read(&self, c) }
+    }
+
+    func problems() -> [String] {
+        var out: [String] = []
+        if width < 16 || height < 16 || width % 2 != 0 || height % 2 != 0 { out.append("width and height must be even and at least 16") }
+        if !(1...120).contains(fps) { out.append("fps must be between 1 and 120") }
+        if maxPause < 0.05 { out.append("maxPause must be at least 0.05") }
+        if !(1...2).contains(zoom) { out.append("zoom must be between 1 and 2") }
+        if captionWords < 1 { out.append("captionWords must be at least 1") }
+        if captionSize <= 0 { out.append("captionSize must be above 0") }
+        if !Settings.looks.contains(look) { out.append("look must be one of " + Settings.looks.joined(separator: ", ")) }
+        for (name, c) in [("captionColor", captionColor), ("captionActive", captionActive), ("captionBox", captionBox), ("paper", paper), ("ink", ink), ("accent", accent)]
+        where !(c.isEmpty && name == "captionBox") && c.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil { out.append("\(name) must look like #FFE08A") }
+        return out
+    }
+    public static let looks = ["none", "warm", "cool", "vivid", "soft", "mono"]
+}
+
+public struct Name: CodingKey {
+    public var stringValue: String
+    public var intValue: Int? { nil }
+    public init(_ s: String) { stringValue = s }
+    public init?(stringValue: String) { self.stringValue = stringValue }
+    public init?(intValue: Int) { nil }
+}
+extension Decoder {
+    func only(_ known: [String]) throws -> KeyedDecodingContainer<Name> {
+        let c = try container(keyedBy: Name.self)
+        if let odd = c.allKeys.first(where: { !known.contains($0.stringValue) }) {
+            throw DecodingError.dataCorrupted(.init(codingPath: codingPath, debugDescription: "\"\(odd.stringValue)\" is not known here. Known: \(known.joined(separator: ", "))"))
+        }
+        return c
+    }
+}
+extension KeyedDecodingContainer where Key == Name {
+    func get<V: Decodable>(_ name: String, _ normal: V) throws -> V { try decodeIfPresent(V.self, forKey: Name(name)) ?? normal }
 }
 
 /// The whole edit. This file is the only thing Claude or a person changes.
@@ -50,10 +126,23 @@ public struct Edit: Codable, Sendable {
     public var cuts: [Cut] = []
     /// Item id to corrected spelling, only for the captions.
     public var fixes: [String: String] = [:]
+    public var shots: [Shot] = []
+    public var transitions: [Transition] = []
+    public var zooms: [Zoom] = []
+    public var music: [Music] = []
     public var settings = Settings()
 
     public init(source: String, language: String, duration: Double, items: [Item]) {
         self.source = source; self.language = language; self.duration = duration; self.items = items
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "fixes", "shots", "transitions", "zooms", "music", "settings"])
+        source = try c.decode(String.self, forKey: Name("source")); language = try c.decode(String.self, forKey: Name("language"))
+        duration = try c.decode(Double.self, forKey: Name("duration")); items = try c.decode([Item].self, forKey: Name("items"))
+        cuts = try c.get("cuts", []); fixes = try c.get("fixes", [:])
+        shots = try c.get("shots", []); transitions = try c.get("transitions", []); zooms = try c.get("zooms", []); music = try c.get("music", [])
+        settings = try c.get("settings", Settings())
     }
 
     public func isCut(_ item: Item) -> Bool { cuts.contains { $0.from <= item.id && item.id <= $0.to } }
@@ -69,12 +158,6 @@ public struct Edit: Codable, Sendable {
         }
         for k in fixes.keys where Int(k).map(ids.contains) != true { out.append("fix \"\(k)\" names an item that does not exist") }
         if items.allSatisfy(isCut) { out.append("everything is cut, nothing is left to render") }
-        let s = settings
-        if s.width < 16 || s.height < 16 || s.width % 2 != 0 || s.height % 2 != 0 { out.append("width and height must be even and at least 16") }
-        if !(1...120).contains(s.fps) { out.append("fps must be between 1 and 120") }
-        if s.maxPause < 0.05 { out.append("maxPause must be at least 0.05") }
-        if !(1...2).contains(s.zoom) { out.append("zoom must be between 1 and 2") }
-        if s.captionWords < 1 { out.append("captionWords must be at least 1") }
-        return out
+        return out + extraProblems() + settings.problems()
     }
 }

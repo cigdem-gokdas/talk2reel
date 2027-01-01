@@ -6,7 +6,7 @@ import Vision
 
 /// Follows the largest face, or the middle of the picture when there is none.
 struct FaceTrack {
-    var points: [(time: Double, x: Double, y: Double)] = []
+    var points: [(time: Double, x: Double, y: Double, high: Double)] = []
 
     init(_ asset: AVAsset, _ spans: [Span]) async throws {
         let maker = AVAssetImageGenerator(asset: asset)
@@ -20,7 +20,7 @@ struct FaceTrack {
             let request = VNDetectFaceRectanglesRequest()
             try? VNImageRequestHandler(cgImage: image).perform([request])
             if let face = request.results?.max(by: { $0.boundingBox.height < $1.boundingBox.height }) {
-                points.append((real.seconds, face.boundingBox.midX, face.boundingBox.midY))
+                points.append((real.seconds, face.boundingBox.midX, face.boundingBox.midY, face.boundingBox.height))
             }
         }
         points.sort { $0.time < $1.time }
@@ -41,20 +41,52 @@ struct FaceTrack {
     }
 }
 
+/// Which part of the recording is seen, so that the face is where it should be.
+struct Framing: @unchecked Sendable {
+    let faces: FaceTrack, spans: [Span], starts: [Double], size: CGSize, step: Double
+    func span(_ t: Double) -> Int { max(0, (starts.firstIndex { $0 > t + 1e-6 } ?? starts.count) - 1) }
+
+    /// How much the recording is enlarged for a box of this size, and the corner that is cut out.
+    func cut(_ t: Double, _ box: CGSize, zoom: Double) -> (scale: Double, x: Double, y: Double) {
+        let i = span(t), w = size.width, h = size.height
+        let scale = max(box.width / w, box.height / h) * (i % 2 == 1 ? step : 1) * zoom
+        let face = faces.centre(spans[i].start + t - starts[i], in: spans[i]) ?? (0.5, 0.5)
+        // The face sits a little above the middle.
+        return (scale, min(max(face.x * w * scale - box.width / 2, 0), w * scale - box.width), min(max(face.y * h * scale - box.height * 0.58, 0), h * scale - box.height))
+    }
+
+    /// Where the head is in the result between two moments. Nil when no face was found there.
+    func head(_ from: Double, _ to: Double, _ box: CGSize, zoom: (Double) -> Double) -> CGRect? {
+        var all: CGRect?
+        for t in stride(from: from, to: to, by: 0.25) {
+            let i = span(t), now = spans[i].start + t - starts[i]
+            guard let f = faces.points.min(by: { abs($0.time - now) < abs($1.time - now) }), abs(f.time - now) < 1.5 else { continue }
+            let c = cut(t, box, zoom: zoom(t)), high = f.high * size.height * c.scale, x = f.x * size.width * c.scale - c.x, y = f.y * size.height * c.scale - c.y
+            // Vision marks brow to chin. The hair needs room too.
+            let r = CGRect(x: x - 0.6 * high, y: y - 0.65 * high, width: 1.2 * high, height: 1.65 * high)
+            all = all.map { $0.union(r) } ?? r
+        }
+        return all
+    }
+}
+
 /// Draws a caption line once per highlighted word and keeps the picture.
 final class CaptionArt {
     let settings: Settings
     private var ready: [String: CIImage] = [:]
-    init(_ s: Settings) { settings = s }
+    private let language: String
+    init(_ s: Settings, language: String) { settings = s; self.language = language }
 
     static func colour(_ hex: String) -> NSColor {
         let v = Int(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0xFFFFFF
         return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
     }
 
-    private func text(_ words: [String], active: Int, size: Double, outline: Bool) -> NSAttributedString {
+    private func text(_ given: [String], active: Int, size: Double, outline: Bool) -> NSAttributedString {
+        let words = settings.captionUpper ? given.map { $0.uppercased(with: Locale(identifier: language)) } : given
         let base = NSFont.systemFont(ofSize: size, weight: .heavy)
-        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        let font = settings.captionFont.isEmpty ? base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+            : NSFont(name: settings.captionFont, size: size) ?? NSFontManager.shared.font(withFamily: settings.captionFont, traits: .boldFontMask, weight: 9, size: size) ?? base
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
         centred.lineBreakMode = .byWordWrapping
@@ -95,7 +127,13 @@ final class CaptionArt {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
         let rect = CGRect(x: margin, y: margin, width: box.width, height: box.height)
         ctx.setLineJoin(.round)
-        for outline in [true, false] {
+        if !settings.captionBox.isEmpty {
+            let wide = text(words, active: -1, size: size, outline: false).boundingRect(with: CGSize(width: box.width, height: 1e5), options: [.usesLineFragmentOrigin, .usesFontLeading]).width
+            let plate = CGRect(x: rect.midX - wide / 2, y: rect.minY, width: wide, height: rect.height).insetBy(dx: -margin * 0.9, dy: -margin * 0.5)
+            ctx.setFillColor(Self.colour(settings.captionBox).cgColor)
+            ctx.addPath(CGPath(roundedRect: plate, cornerWidth: size * 0.25, cornerHeight: size * 0.25, transform: nil)); ctx.fillPath()
+        }
+        for outline in settings.captionBox.isEmpty ? [true, false] : [false] {
             text(words, active: active, size: size, outline: outline).draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading])
         }
         NSGraphicsContext.restoreGraphicsState()

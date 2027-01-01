@@ -11,11 +11,26 @@ public struct Lesson: Codable, Equatable, Sendable {
     public var removed: [String]
     /// Heard word -> spelling the person gave it.
     public var spellings: [String: String]
+    /// Things added to the recording, by kind -> how many were shown to the person and how many the finished video has.
+    public var made: [String: [Int]] = [:]
+    public var minutes = 0.0
+    public var date = Date.distantPast
 
-    public init(proposal: Edit, final: Edit) throws {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Name.self)
+        id = try c.decode(String.self, forKey: Name("id")); settings = try c.get("settings", Settings()); reasons = try c.get("reasons", [:])
+        restored = try c.get("restored", []); removed = try c.get("removed", []); spellings = try c.get("spellings", [:])
+        made = try c.get("made", [:]); minutes = try c.get("minutes", 0); date = try c.get("date", .distantPast)
+    }
+
+    public init(proposal: Edit, final: Edit, date: Date = Date()) throws {
         guard proposal.items == final.items else { throw NotTheSame() }
         id = "\(URL(fileURLWithPath: final.source).lastPathComponent)-\(final.items.count)-\(String(format: "%.2f", final.duration))"
-        settings = final.settings
+        settings = final.settings; self.date = date
+        let words = final.items.filter { !final.isCut($0) }
+        minutes = words.reduce(0) { $0 + $1.end - $1.start } / 60
+        let first = proposal.made(), last = final.made()
+        for k in Set(first.keys).union(last.keys) { made[k] = [first[k] ?? 0, last[k] ?? 0] }
         reasons = [:]
         for c in proposal.cuts {
             let inside = proposal.items.filter { c.from <= $0.id && $0.id <= c.to }
@@ -44,10 +59,36 @@ public struct Lesson: Codable, Equatable, Sendable {
 /// A word without case and the marks around it.
 func plain(_ w: String) -> String { w.trimmingCharacters(in: .punctuationCharacters).lowercased(with: Locale(identifier: "tr-TR")) }
 
-/// Everything learned so far. A thing counts once it happened in two videos: one time is a mood, two are a habit.
+/// Something the person said about all their videos, in their own words, with the settings it means.
+public struct Rule: Codable, Equatable, Sendable {
+    public var text: String
+    public var set: [String: String]
+    public var date: Date
+    public init(_ text: String, set: [String: String] = [:], date: Date = Date()) { self.text = text; self.set = set; self.date = date }
+}
+
+/// A finished video of theirs: what could be measured in it.
+public struct Example: Codable, Equatable, Sendable {
+    public var name: String
+    public var set: [String: String]
+    /// What was seen and heard, one line each.
+    public var facts: [String]
+    public var date: Date
+    public init(name: String, set: [String: String], facts: [String], date: Date = Date()) { self.name = name; self.set = set; self.facts = facts; self.date = date }
+}
+
+/// Everything learned so far, from three places: what they said, videos they finished elsewhere, and corrections.
+/// Words and examples count at once. A correction counts once it happened in two videos: one time is a mood, two are a habit.
 public struct Style: Codable, Equatable, Sendable {
     public var lessons: [Lesson] = []
+    public var rules: [Rule] = []
+    public var examples: [Example] = []
     public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Name.self)
+        lessons = try c.get("lessons", []); rules = try c.get("rules", []); examples = try c.get("examples", [])
+    }
+    public var isEmpty: Bool { lessons.isEmpty && rules.isEmpty && examples.isEmpty }
 
     /// A video that is learned again replaces its old lesson.
     public mutating func learn(_ l: Lesson) {
@@ -56,13 +97,45 @@ public struct Style: Codable, Equatable, Sendable {
         lessons = Array(lessons.suffix(30))
     }
 
-    /// Settings a new video starts with. The size and frame rate belong to the platform, not to the person.
+    public mutating func learn(_ r: Rule) throws {
+        var s = Settings()
+        for (k, v) in r.set {
+            guard s[k] != nil else { throw Wrong("there is no setting \"\(k)\". Known: \(Settings.fields.map(\.name).joined(separator: ", "))") }
+            if !s.set(k, v) { throw Wrong("\"\(v)\" does not fit the setting \(k)") }
+        }
+        if let bad = s.problems().first { throw Wrong(bad) }
+        rules.removeAll { $0.text == r.text }
+        rules.append(r)
+    }
+
+    public mutating func learn(_ e: Example) {
+        examples.removeAll { $0.name == e.name }
+        examples.append(e)
+        examples = Array(examples.suffix(10))
+    }
+    public struct Wrong: Error, CustomStringConvertible { public let description: String; init(_ d: String) { description = d } }
+
+    /// Settings a new video starts with, and where each one comes from.
+    public func decided() -> [(name: String, value: String, from: String)] {
+        var out: [(String, String, String)] = []
+        let plain = Settings()
+        for f in Settings.fields {
+            var value = f.get(plain), from = "", since = Date.distantPast
+            // Said beats shown. Within each, the latest counts.
+            if let r = rules.last(where: { $0.set[f.name] != nil }) { value = r.set[f.name]!; from = "said"; since = r.date }
+            else if let e = examples.last(where: { $0.set[f.name] != nil }) { value = e.set[f.name]!; from = "like \(e.name)"; since = e.date }
+            // The size and frame rate belong to the platform: one is never a habit.
+            if !["width", "height", "fps"].contains(f.name) {
+                let later = lessons.filter { $0.date >= since }.map { f.get($0.settings) }
+                for (a, b) in zip(later, later.dropFirst()) where a == b && a != value { value = b; from = "habit" }
+            }
+            if !from.isEmpty && (from != "habit" || value != f.get(plain)) { out.append((f.name, value, from)) }
+        }
+        return out
+    }
     public func start() -> Settings {
         var s = Settings()
-        func take<V: Equatable>(_ key: WritableKeyPath<Settings, V>) {
-            for (a, b) in zip(lessons, lessons.dropFirst()) where a.settings[keyPath: key] == b.settings[keyPath: key] { s[keyPath: key] = b.settings[keyPath: key] }
-        }
-        take(\.maxPause); take(\.zoom); take(\.captions); take(\.captionWords); take(\.captionSize); take(\.captionY); take(\.captionColor); take(\.captionActive)
+        for d in decided() { s.set(d.name, d.value) }
         return s
     }
 
@@ -80,6 +153,31 @@ public struct Style: Codable, Equatable, Sendable {
         return sum.map { ($0.key, $0.value[0], $0.value[1]) }.sorted { ($1.1, $0.0) < ($0.1, $1.0) }
     }
 
+    public struct Taste: Equatable, Sendable {
+        public var kind: String
+        public var shown = 0, stayed = 0, added = 0, videos = 0
+        /// How often it is in a finished minute, over the last five videos.
+        public var perMinute = 0.0
+        public var verdict: String {
+            if shown >= 3 && 2 * stayed < shown { return "they take it out: stop using it" }
+            if added >= 2 { return "they ask for it: use it without being told" }
+            if videos >= 2 && stayed >= 2 && 4 * stayed >= 3 * shown { return "they keep it: part of their style" }
+            return "not clear yet"
+        }
+    }
+    /// What the person thinks of each kind of thing that can be added.
+    public func taste() -> [Taste] {
+        var all: [String: Taste] = [:]
+        for l in lessons { for (k, n) in l.made where n.count == 2 {
+            var t = all[k] ?? Taste(kind: k)
+            t.shown += n[0]; t.stayed += min(n[0], n[1]); t.added += max(0, n[1] - n[0]); t.videos += n[1] > 0 ? 1 : 0
+            all[k] = t
+        } }
+        let recent = lessons.suffix(5).filter { $0.minutes > 0 }, minutes = recent.reduce(0) { $0 + $1.minutes }
+        for k in all.keys where minutes > 0 { all[k]!.perMinute = Double(recent.reduce(0) { $0 + ($1.made[k]?.last ?? 0) }) / minutes }
+        return all.values.sorted { ($1.stayed + $1.added, $0.kind) < ($0.stayed + $0.added, $1.kind) }
+    }
+
     /// Gives a new edit its start.
     public func apply(to edit: inout Edit) {
         edit.settings = start()
@@ -93,28 +191,29 @@ public struct Style: Codable, Equatable, Sendable {
     }
 
     public func summary() -> String {
-        if lessons.isEmpty { return "Nothing learned yet. After a video is right: talk2reel learn VIDEO.edit.json" }
-        var out = ["Learned from \(lessons.count) video\(lessons.count == 1 ? "" : "s"). A habit counts from the second time."]
-        let s = start(), d = Settings()
-        var set: [String] = []
-        if s.maxPause != d.maxPause { set.append("maxPause \(s.maxPause)") }
-        if s.zoom != d.zoom { set.append("zoom \(s.zoom)") }
-        if s.captions != d.captions { set.append("captions \(s.captions)") }
-        if s.captionWords != d.captionWords { set.append("captionWords \(s.captionWords)") }
-        if s.captionSize != d.captionSize { set.append("captionSize \(s.captionSize)") }
-        if s.captionY != d.captionY { set.append("captionY \(s.captionY)") }
-        if s.captionColor != d.captionColor { set.append("captionColor \(s.captionColor)") }
-        if s.captionActive != d.captionActive { set.append("captionActive \(s.captionActive)") }
-        out.append("Settings a new video starts with: " + (set.isEmpty ? "the defaults" : set.joined(separator: ", ")))
-        for r in reasons() {
+        if isEmpty { return "Nothing learned yet. Make the first video with the defaults and what the person said; do not question them first." }
+        func count(_ n: Int, _ w: String) -> String { "\(n) \(w)\(n == 1 ? "" : "s")" }
+        var out = ["Learned from \(count(rules.count, "thing")) they said, \(count(examples.count, "finished video")) they showed and \(count(lessons.count, "video")) they corrected."]
+        if !rules.isEmpty { out.append("\nThey said (these win over everything):\n" + rules.enumerated().map { "  \($0.offset + 1). \($0.element.text)" }.joined(separator: "\n")) }
+        let d = decided()
+        out.append("\nSettings a new video starts with: " + (d.isEmpty ? "the defaults" : d.map { "\($0.name) \($0.value.isEmpty ? "none" : $0.value) (\($0.from))" }.joined(separator: ", ")))
+        for e in examples { out.append("\nTheir video \(e.name):\n" + e.facts.map { "  - \($0)" }.joined(separator: "\n")) }
+        let t = taste()
+        if !t.isEmpty {
+            out.append("\nWhat they think of things you add:")
+            for k in t { out.append(String(format: "  %@: shown %d, kept %d, asked for %d more, %.1f a minute. %@", k.kind, k.shown, k.stayed, k.added, k.perMinute, k.verdict)) }
+        }
+        let r = reasons()
+        if !r.isEmpty { out.append("\nCuts:") }
+        for r in r {
             let ask = r.proposed >= 4 && 2 * r.stayed < r.proposed ? "  <- mostly put back, stop proposing it" : ""
-            out.append("Cuts for \"\(r.why)\": \(r.stayed) of \(r.proposed) stayed\(ask)")
+            out.append("  \"\(r.why)\": \(r.stayed) of \(r.proposed) stayed\(ask)")
         }
         let words = spellings().sorted { $0.key < $1.key }.map { "\($0.key) → \($0.value)" }
-        if !words.isEmpty { out.append("Spellings: " + words.joined(separator: ", ")) }
+        if !words.isEmpty { out.append("\nSpellings: " + words.joined(separator: ", ")) }
         let back = lessons.flatMap(\.restored).suffix(8), gone = lessons.flatMap(\.removed).suffix(8)
-        if !back.isEmpty { out.append("Put back by the person:\n" + back.map { "  + \($0)" }.joined(separator: "\n")) }
-        if !gone.isEmpty { out.append("Taken out by the person:\n" + gone.map { "  - \($0)" }.joined(separator: "\n")) }
+        if !back.isEmpty { out.append("\nPut back by the person:\n" + back.map { "  + \($0)" }.joined(separator: "\n")) }
+        if !gone.isEmpty { out.append("\nTaken out by the person:\n" + gone.map { "  - \($0)" }.joined(separator: "\n")) }
         return out.joined(separator: "\n")
     }
 }
