@@ -2,22 +2,24 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="art/tr/hero-mobile-dark.svg">
     <source media="(max-width: 600px)" srcset="art/tr/hero-mobile-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="art/tr/hero-dark.svg">
-    <img src="art/tr/hero-light.svg" width="860" alt="talk2reel. Konuştuğun kaydı ver, altyazılı dikey videonu al. Kurgu Mac&#x27;inde, yalnız Apple&#x27;ın kendi çatılarıyla yapılır. Ses çubuklarının arasındaki boşluklar kapanıyor, yanda bir telefonda altyazıyla konuşan biri var.">
+    <img src="art/tr/hero-light.svg" width="860" alt="talk2reel. Konuştuğun kaydı ver, sevdiğin gibi kurgulanmış videonu al. Kurgu Mac&#x27;inde, yalnız Apple&#x27;ın kendi çatılarıyla yapılır. Ses çubuklarının arasındaki boşluklar kapanıyor, yanda bir telefonda altyazıyla konuşan biri var.">
 </picture>
 
 # talk2reel
 
 [English](README.md)
 
-Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirsin. Ne dediğini okur, sessizlikleri, "ııı"ları ve iki kez başladığın cümleleri çıkarır; yüzünü takip eden, altyazısı kelime kelime yanan dikey bir video verir.
+Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirsin, istersen bir cümleyle ne istediğini söylersin. Sessizlikleri, "ııı"ları ve iki kez başladığın cümleleri çıkarır, önemli yeri bulur ve sana yakışanı ekler: altyazı ya da hiç altyazı, geçişler, adı geçen şeyin görseli, kodla çizilmiş grafikler, önemli cümlede yakınlaşma, telifsiz müzik. Neyi sevdiğini hatırlar; sonraki videoda daha az anlatırsın.
 
-Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 1.100 satır Swift. Videon Mac'inden çıkmaz.
+Kurulum sorusu yok. Söylediklerinden, daha önce kurguladığın bir videodan ve değiştirdiklerinden öğrenir.
+
+Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 2.400 satır Swift. Videon Mac'inden çıkmaz.
 
 **Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü. iPhone kaydıyla henüz denenmedi.
 
-<img src="docs/talk.webp" width="860" alt="Solda kürsüde konuşan birinin geniş çekimi. Sağda ondan çıkan iki dikey kare: yüzü ortada, altyazıda söylenen kelime sarı">
+<img src="docs/talk.webp" width="860" alt="Solda kürsüde konuşan birinin geniş çekimi. Sağda ondan çıkan dört dikey kare: Üsküdar derken üstte Boğaz, çenesinin altında görevini yazan kart, yüzüne yakınlaşma ve iki topluluğunu kesişen iki daireyle anlatan çizim">
 
-Solda kayıt, sağda sonuçtan iki an. Konuşma 33 kesimle 198 saniyeden 165 saniyeye indi.
+Solda kayıt, sağda tek bir sonuçtan dört an: yerin adı geçerken internetten bulunan fotoğraf, yüzü kapatmayan bir kart, yakınlaşma ve Claude'un bu cümle için yazdığı grafik. 50 saniye 22'ye indi.
 
 ## Çalıştır
 
@@ -36,7 +38,11 @@ Bu, [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest) sayfa
 
 Sonra kaydının olduğu klasörde Claude Code'u aç ve yaz:
 
-> me.mov videomu kurgula, reels yap. Türkçe konuşuyorum.
+> me.mov videomu kurgula, reels yap. Altyazı istemiyorum, geçişler hızlı, müzik sakin olsun.
+
+Sevdiğin bir videon varsa önce onu göster; ölçer ve bakar:
+
+> Ben böyle kurguluyorum: eski.mp4. me.mov'u da böyle yap.
 
 Klonlanan kopya ilk çalıştırmada aracı derler, yaklaşık 20 saniye. Bir dili ilk kez kullanınca macOS o dilin modelini Apple'dan indirebilir.
 
@@ -49,21 +55,32 @@ bin/talk2reel render ~/Movies/me.edit.json                   # me.reel.mp4 yazar
 bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
-Kesimlerin hepsi tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
+Kesimler, görseller, geçişler ve müzik tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
+
+## Görsel, grafik, müzik
+
+```bash
+bin/talk2reel find picture Galata Tower            # serbestçe kullanılabilenler, önizleme sayfasıyla
+bin/talk2reel find music calm piano
+bin/talk2reel get 3 ~/Movies/me.edit.json          # me.assets klasörüne, yapanın adıyla
+bin/talk2reel graphics                             # title, number, list, compare, quote, bars
+```
+
+Aramalar Wikimedia Commons ve Openverse'e gider; yalnız kamu malı, CC0 ve CC BY olanlar gösterilir. Paylaşırken kimin adını yazman gerektiğini `render` söyler. Kendi fotoğrafın ve klibin de aynı şekilde eklenir.
+
+Grafik, içinde `draw(t, d)` işlevi olan bir .html sayfasıdır. Bu yüzden Claude senin cümlen için yenisini yazabilir. Kare kare, internetsiz çizilir.
 
 ## Senin tarzın
 
-İlk sonucu istediğin gibi düzelt: bir cümleyi geri koy, altyazıyı kısalt, bir adı doğru yazdır. Video içine sinince söyle ya da şunu çalıştır:
+| Sen | O ne öğrenir |
+|---|---|
+| söylersin: "altyazı istemem" | hemen. `bin/talk2reel say "altyazı istemem" captions=false` |
+| bitmiş bir videonu gösterirsin | hemen: biçim, tempo, altyazı ve yeri, sessizlikler, ses düzeyi. `bin/talk2reel study eski.mp4` |
+| sonucu düzeltirsin | ikinci seferde: altyazının görünüşü, duraklar, adların yazılışı, geri koyduğun kesimler; hangi geçişi, grafiği, sesi tuttuğun, sildiğin ya da istediğin. `bin/talk2reel learn ~/Movies/me.edit.json` |
 
-```bash
-bin/talk2reel learn ~/Movies/me.edit.json
-```
+Söylediğin gösterdiğinden, sonradan iki kez düzelttiğin ikisinden de güçlüdür. `bin/talk2reel style` hepsini gösterir, `forget` birini ya da tümünü siler. Mac'indeki `~/.talk2reel/style.json` dosyasında durur. `bin/talk2reel skill` bunu sana ait bir Claude skill'i olarak yazar: `my-video-style`.
 
-İlk sonuçla seninkini karşılaştırıp farkı Mac'indeki `~/.talk2reel/style.json` dosyasına yazar. İki videoda yaptığın şey alışkanlık sayılır ve sonraki video onunla başlar: altyazının görünüşü, duraklamaların uzunluğu, adların yazılışı. Sürekli geri koyduğun kesimleri de adıyla söyler, Claude onları önermeyi bırakır. `bin/talk2reel style` hepsini gösterir; dosyayı silersen unutur.
-
-Tahmin etmez, sayar: arkasında eğitilmiş bir model yok, iki düzeltilmiş videodan önce hiçbir şey bilmez.
-
-Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı süreleriyle önerir, sen seçersin.
+Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı önerir, sen seçersin.
 
 ## Nasıl çalışır
 
@@ -71,7 +88,7 @@ Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı süreleriy
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="art/tr/flow-mobile-dark.svg">
     <source media="(max-width: 600px)" srcset="art/tr/flow-mobile-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="art/tr/flow-dark.svg">
-    <img src="art/tr/flow-light.svg" width="860" alt="Kayıttan videoya: Apple Speech kelimeleri duyar, kesilecek yerleri Claude ya da sen tek bir JSON dosyasında seçersin, kesimler tam kareye denk gelir, Vision yüzü bulur, Core Image altyazıyı çizer, 9:16 video çıkar ve check onu yeniden dinler">
+    <img src="art/tr/flow-light.svg" width="860" alt="Kayıttan videoya: Apple Speech kelimeleri duyar, Claude kesimleri ve eklenecekleri senin tarzınla seçer, kesimler tam kareye denk gelir, görseller, grafikler ve altyazı çizilir, video çıkar, onun hakkında söylediklerin sonraki video için style.json dosyasında kalır">
 </picture>
 
 ## Ölçümler
@@ -84,14 +101,17 @@ Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı süreleriy
 | Cümle yarım kalıyor mu? | bu videolarda 20 cümlenin 0'ı |
 | Türkçe kelime ne kadar yanlış? | insanların okuduğu 2.166 kelimede %10,9 ([FLEURS](https://huggingface.co/datasets/google/fleurs)), harfte %3,3 |
 | Kesim gerçek konuşmayı bozuyor mu? | üç konuşmanın 10 dakikasında, yeniden dinleyince kesim yanındaki kelimelerin %8,9'u, diğerlerinin %5,5'i farklı çıktı. Yani biraz: kesim yerlerini dinle |
-| Ne kadar sürüyor? | 3 dakikalık konuşma: döküm 12, işleme 38 saniye |
+| Ne kadar sürüyor? | 3 dakikalık konuşma: döküm 12, işleme 38 saniye. Bir fotoğraf, iki grafik ve müzikli 22 saniyelik video: 9 saniye |
+| Eski videoyu doğru okuyor mu? | kendi sonuçlarından birinde altyazının yeri 0,70 (doğrusu 0,70), 4 kelime (4), boyut 81 (82). Gürültülü yerde sessizlikleri uzun ölçüyor, kısık müzikten yalnız şüpheleniyor |
 
 ## Sınırlar
 
 - On Türkçe kelimeden biri düzeltme ister, çoğu ad ve ek.
-- Tek konuşmacı, tek kayıt. Müzik ve üst görüntü yok. Kayıt 30 dakikayı geçmesin.
-- **Mac'inden ne çıkar:** Claude ile kullanırsan söylediklerinin metni Claude'a gider, çünkü kesimleri o seçer. Görüntü ve ses gitmez.
+- Tek konuşmacı, tek kayıt. Kayıt 30 dakikayı geçmesin.
+- Claude sözlerine ve durağan karelere bakarak karar verir. Seçtiği müziği duyamaz, yalnız etiketlerini okur: paylaşmadan önce dinle.
+- Ücretsiz aramaların sınırı var: Openverse anahtarsız günde on arama verir, Commons bazen meşguldür.
+- **Mac'inden ne çıkar:** Claude ile kullanırsan söylediklerinin metni ve videodan küçük durağan kareler Claude'a gider, çünkü onlara bakarak seçer. Videonun kendisi ve ses gitmez. Arama yaparsan aradığın kelimeler Wikimedia ve Openverse'e gider.
 
 Çiğdem Gökdaş, Claude Code ile yaptı. Bozulan bir şey olursa `check` çıktısıyla [issue aç](https://github.com/cigdem-gokdas/talk2reel/issues).
 
-[Apache 2.0](LICENSE). Görseldeki konuşma: [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm), Wikimedians of Turkic Languages User Group, CC BY 3.0; burada kırpıldı ve altyazı eklendi.
+[Apache 2.0](LICENSE). Görseldeki konuşma: [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm), Wikimedians of Turkic Languages User Group, CC BY 3.0; burada kurgulandı. İçindeki fotoğraf: [View of the Maiden Tower](https://www.flickr.com/photos/45188029@N07/5197972911), The Puzzler, CC BY 2.0.
