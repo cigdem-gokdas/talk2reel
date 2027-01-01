@@ -33,6 +33,24 @@ func writeSheet(_ cells: [(CGImage, String)], to out: URL) throws {
     try data.write(to: out)
 }
 
+/// The colours of a video, from twelve moments of it.
+func palette(_ asset: AVAsset) async -> Palette? {
+    guard let length = try? await asset.load(.duration).seconds else { return nil }
+    let maker = AVAssetImageGenerator(asset: asset)
+    maker.appliesPreferredTrackTransform = true; maker.maximumSize = CGSize(width: 64, height: 64)
+    var pixels: [(Double, Double, Double)] = []
+    for k in 0..<12 {
+        guard let i = try? await maker.image(at: CMTime(seconds: length * (Double(k) + 0.5) / 12, preferredTimescale: 600)).image else { continue }
+        var raw = [UInt8](repeating: 0, count: 4 * i.width * i.height)
+        raw.withUnsafeMutableBytes { b in
+            CGContext(data: b.baseAddress, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: 4 * i.width, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+                .draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height))
+        }
+        for q in stride(from: 0, to: raw.count, by: 4) { pixels.append((Double(raw[q]) / 255, Double(raw[q + 1]) / 255, Double(raw[q + 2]) / 255)) }
+    }
+    return Palette(pixels)
+}
+
 /// What kind of sound is heard when, from the classifier that belongs to macOS: speech, music, laughter, applause...
 final class Listener: NSObject, SNResultsObserving {
     private(set) var heard: [(time: Double, seconds: Double, name: String, sure: Double, music: Double)] = []

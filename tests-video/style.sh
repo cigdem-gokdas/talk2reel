@@ -16,6 +16,16 @@ one a "$1" & one b "$2" & wait
 "$tool" learn "$box/b.edit.json" | grep -q "captionWords 2"; say "two videos make a habit" $?
 cp "$3" "$box/c.mov"; "$tool" transcribe "$box/c.mov" >/dev/null 2>&1
 grep -q '"captionWords" : 2' "$box/c.edit.json"; say "the third video starts with it" $?
+# A page written for this person and kept by them is theirs from then on, and is found by its name.
+echo '<!-- my page --><body style="background:#123456"><script>function draw(t, d) {}</script>' > "$box/mine.html"
+shot() { python3 - "$1" "$2" <<'PY'
+import json, sys
+e = json.load(open(sys.argv[1])); w = [i["id"] for i in e["items"] if i["kind"] == "word"]; e["shots"] = [{"from": w[0], "to": w[3], "file": sys.argv[2]}]; json.dump(e, open(sys.argv[1], "w"))
+PY
+}
+shot "$box/b.edit.json" mine.html; "$tool" learn "$box/b.edit.json" >/dev/null 2>&1; rm "$box/mine.html"
+"$tool" graphics | grep -A1 "THEIR OWN" | grep -q "mine: my page"; say "a graphic they kept is theirs" $?
+shot "$box/a.edit.json" mine; "$tool" render "$box/a.edit.json" --draft >/dev/null 2>&1; say "and the next video finds it by name" $?
 "$tool" learn "$box/c.edit.json" >/dev/null 2>&1; [ $? = 1 ]; say "nothing to learn before a render, and it says so" $?
 was=$(ls -d "${TMPDIR}"/TemporaryItems/NSIRD_talk2reel* "${TMPDIR}"/NSIRD_talk2reel* 2>/dev/null | wc -l)
 "$(dirname "$tool")/../.build/release/talk2reel" render "$box/c.edit.json" >/dev/null 2>&1 & sleep 1.5; kill -TERM $!; wait $! 2>/dev/null

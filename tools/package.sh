@@ -15,6 +15,6 @@ codesign --force --sign - "$skill/libexec/talk2reel"
 COPYFILE_DISABLE=1 tar -czf dist/talk2reel-skill.tar.gz -C "$work/pack" talk2reel
 tar -xzf dist/talk2reel-skill.tar.gz -C "$work/try"
 "$work/try/talk2reel/bin/talk2reel" style >/dev/null
-"$work/try/talk2reel/bin/talk2reel" graphics | grep -q "^number:"
+"$work/try/talk2reel/bin/talk2reel" graphics | grep -q "number:"
 test ! -e "$work/try/talk2reel/.build"
 (cd dist && shasum -a 256 talk2reel-skill.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt)

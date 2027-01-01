@@ -4,7 +4,7 @@ const B = x => { x = Math.min(1, Math.max(0, x)); return 1 + 2.2 * Math.pow(x - 
 const el = (tag, name, text, into) => { const e = document.createElement(tag); e.className = name || ''; if (text != null) e.textContent = text; (into || stage).append(e); return e };
 const lines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const see = (e, k, y = 40) => { e.style.opacity = Math.min(1, k * 1.5); e.style.transform = `translateY(${(1 - k) * y}px)` };
-const plate = place === 'card' || place === 'over';
+const plate = place === 'card' || place === 'over', round = `calc(${corner} * var(--u))`;
 // An over page covers the whole picture; `free` is the part of it beside the head and above the captions: [x, y, width, height].
 const [fx, fy, fw, fh] = place === 'over' ? free : [0, 0, innerWidth, innerHeight], full = place === 'full';
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -12,7 +12,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   html { --u: ${Math.min(fw, fh * 1.9) / 100 * (full ? 1.25 : 1)}px }
   body { height: 100vh; overflow: hidden; color: var(--ink); font: 800 calc(7 * var(--u))/1.15 var(--font); ${plate ? '' : 'background: var(--paper);'} }
   #room { position: absolute; left: ${fx}px; top: ${fy}px; width: ${fw}px; height: ${full ? fh * .86 : fh}px; display: flex; justify-content: center; align-items: center }
-  #stage { width: ${plate ? '100%' : '84%'}; ${plate ? 'background: var(--paper); border-radius: calc(4 * var(--u)); padding: calc(4.5 * var(--u)) calc(5 * var(--u));' : ''} }
+  #stage { width: ${plate ? '100%' : '84%'}; ${plate && !bare ? `background: var(--paper); border-radius: ${round}; padding: calc(4.5 * var(--u)) calc(5 * var(--u));` : plate ? 'color: #fff; text-shadow: 0 0 .5em rgb(0 0 0 / .55), 0 .04em .12em rgb(0 0 0 / .6);' : ''} }
   .small { font-size: calc(5.8 * var(--u)); font-weight: 650 }
 </style>`);
 document.body.insertAdjacentHTML('beforeend', '<div id="room"><div id="stage"></div></div>');

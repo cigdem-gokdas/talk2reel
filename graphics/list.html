@@ -1,5 +1,5 @@
 <!-- Points that arrive one after another. data: title, items (one per line), at (seconds of each, such as 0 1.4 3.2; left out: evenly) -->
-<meta charset="utf-8"><body><script src="kit.js"></script><style>.r { display: flex; gap: calc(3 * var(--u)); align-items: center; margin-top: calc(3.2 * var(--u)) } .d { flex: none; width: 1.55em; height: 1.55em; border-radius: 50%; background: var(--accent); display: grid; place-items: center; font-size: .8em }</style><script>
+<meta charset="utf-8"><body><script src="kit.js"></script><style>.r { display: flex; gap: calc(3 * var(--u)); align-items: center; margin-top: calc(3.2 * var(--u)) } .d { flex: none; min-width: 1.1em; color: color-mix(in srgb, var(--accent) 75%, currentColor); font-variant-numeric: tabular-nums }</style><script>
 const h = data.title ? el('div', 'h small', data.title) : null, at = (data.at || '').split(/\s+/).filter(Boolean).map(Number);
 const rows = lines(data.items).map((x, i) => { const r = el('div', 'r'); el('span', 'd', i + 1, r); el('span', '', x, r); return r }); fit();
 function draw(t, d) { if (h) see(h, E(t / .35)); rows.forEach((r, i) => { const k = (t - (at[i] ?? .2 + i * Math.min(.7, d * .6 / rows.length))) / .4; see(r, E(k)); r.firstChild.style.transform = `scale(${Math.max(0, B(k))})` }) }

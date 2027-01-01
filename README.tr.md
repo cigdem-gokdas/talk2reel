@@ -17,9 +17,9 @@ Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli
 
 **Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü. iPhone kaydıyla henüz denenmedi.
 
-<img src="docs/talk.webp" width="860" alt="Solda kürsüde konuşan birinin geniş çekimi. Sağda ondan çıkan dört dikey kare: Üsküdar derken üstte Boğaz, çenesinin altında görevini yazan kart, yüzüne yakınlaşma ve iki topluluğunu kesişen iki daireyle anlatan çizim">
+<img src="docs/talk.webp" width="860" alt="Solda kürsüde konuşan birinin geniş çekimi. Sağda ondan çıkan dört dikey kare: adı altyazıda, Üsküdar derken üstte Boğaz, mavi çizginin yanında büyük harflerle görevi ve yüzüne yakınlaşma">
 
-Solda kayıt, sağda tek bir sonuçtan dört an: yerin adı geçerken internetten bulunan fotoğraf, yüzü kapatmayan bir kart, yakınlaşma ve Claude'un bu cümle için yazdığı grafik. 50 saniye 22'ye indi.
+Solda kayıt, sağda tek bir sonuçtan dört an: altyazı, yerin adı geçerken internetten bulunan fotoğraf, Claude'un bu cümle için yazdığı grafikte görevi ve yakınlaşma. Mavi, yanındaki amblemin mavisi. 50 saniye 22'ye indi.
 
 ## Çalıştır
 
@@ -68,7 +68,9 @@ bin/talk2reel graphics                             # title, number, list, compar
 
 Aramalar Wikimedia Commons ve Openverse'e gider; yalnız kamu malı, CC0 ve CC BY olanlar gösterilir. Paylaşırken kimin adını yazman gerektiğini `render` söyler. Kendi fotoğrafın ve klibin de aynı şekilde eklenir.
 
-Grafik, içinde `draw(t, d)` işlevi olan bir .html sayfasıdır. Bu yüzden Claude senin cümlen için yenisini yazabilir. Kare kare, internetsiz çizilir.
+Grafikler koddur, görsel üreten bir yapay zekâ yok: Claude senin cümlen için `draw(t, d)` işlevi olan bir .html sayfası yazar, araç onu internetsiz, kare kare çizer. Hazır gelen altı grafik düz bir sayı ya da liste içindir.
+
+Şablona değil sana benzesin diye renkler kendi kaydındaki küçük ve canlı bir şeyden gelir, yazı kutusuz, görüntünün üstünde durur, tuttuğun grafik de senin olarak `~/.talk2reel/graphics` klasörüne kaydedilip yeniden kullanılır.
 
 ## Senin tarzın
 

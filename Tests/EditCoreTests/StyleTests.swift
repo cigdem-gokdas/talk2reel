@@ -94,3 +94,25 @@ private func day(_ n: Double) -> Date { Date(timeIntervalSinceReferenceDate: n *
     let old = #"{"lessons":[{"id":"a","reasons":{"um":[2,2]},"removed":[],"restored":[],"spellings":{},"settings":{"captionWords":2}},{"id":"b","reasons":{},"removed":[],"restored":[],"spellings":{},"settings":{"captionWords":2}}]}"#
     #expect(try JSONDecoder().decode(Style.self, from: Data(old.utf8)).start().captionWords == 2)
 }
+
+@Test func coloursComeFromTheRecordingUntilThePersonDecides() throws {
+    func bright(_ hex: String) -> Double {
+        let v = Int(hex.dropFirst(), radix: 16)!, c = [v >> 16 & 255, v >> 8 & 255, v & 255].map { x -> Double in let s = Double(x) / 255; return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4) }
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    }
+    func contrast(_ a: String, _ b: String) -> Double { (max(bright(a), bright(b)) + 0.05) / (min(bright(a), bright(b)) + 0.05) }
+    let wall = (0.85, 0.85, 0.83), skin = (0.80, 0.58, 0.45), green = (0.20, 0.55, 0.35), night = (0.05, 0.05, 0.07), blue = (0.15, 0.30, 0.75)
+    func room(_ parts: [((Double, Double, Double), Int)]) -> Palette { Palette(parts.flatMap { Array(repeating: $0.0, count: $0.1) })! }
+    let day = room([(wall, 600), (skin, 300), (green, 60)]), dark = room([(night, 700), (skin, 200), (blue, 60)]), grey = room([(wall, 900)])
+    for p in [day, dark, grey] { #expect(contrast(p.paper, p.ink) > 9 && contrast(p.active, "#000000") > 9, "\(p)") }
+    #expect(bright(day.paper) > 0.7 && bright(dark.paper) < 0.05, "a dark video gets dark pages")
+    func hue(_ h: String) -> Double { let v = Int(h.dropFirst(), radix: 16)!; return Palette.hsl(Double(v >> 16 & 255) / 255, Double(v >> 8 & 255) / 255, Double(v & 255) / 255).0 }
+    #expect(abs(hue(day.accent) - 146) < 12 && abs(hue(dark.accent) - 225) < 12, "the shirt, not the skin")
+    let stage = room([(wall, 300), ((0.55, 0.45, 0.90), 300), (skin, 300), ((0.92, 0.84, 0.05), 20)])
+    #expect(abs(hue(stage.accent) - 54) < 12, "the yellow microphone, not the violet screen behind it")
+    #expect(grey.active == "#FFFFFF", "no colour in the room, none is invented")
+    var s = Style()
+    try s.learn(Rule("my red", set: ["accent": "#CC2222"]))
+    var e = s.start(); s.colour(&e, from: day)
+    #expect(e.accent == "#CC2222" && e.paper == day.paper && e.captionActive == day.active)
+}

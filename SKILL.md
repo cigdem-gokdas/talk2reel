@@ -27,6 +27,21 @@ What decides, strongest first: what they said about this video, what they said a
 
 Never skip `learn`: it is how the next video needs fewer words. Do not turn one remark about one video into a rule.
 
+## It must look like theirs, not like AI
+
+Somebody who follows this person should not notice that a machine edited it. Before you add anything, ask: would this be the same in a stranger's video? Then it does not belong here.
+
+- **Begin with less.** With no style known, the first version has clean cuts, captions, and at most two additions that the words clearly call for. Good cuts impress more than effects.
+- **Use their material first:** their own photos and clips, objects in the room, their own words. A phrase on screen is a phrase they said, in their spelling, not a headline you invented.
+- **Colours are already theirs.** `transcribe` takes `paper`, `ink`, `accent` and `captionActive` from something small and vivid in the recording. Look at the page from `look`: if another colour in the room is better, change them. Fonts come from their old videos; if none are known, choose one that fits how they speak and stay with it.
+- **Write the graphic for this sentence.** `graphics` first lists pages this person liked before: reuse and vary those. The ones for everybody are for a plain number or list.
+- **Signs of a template, avoid them unless the person likes them:** words in rounded boxes, cream or violet gradients, emoji, icons in circles, overlapping pastel circles, a stock photo of a smiling stranger, a whoosh on every cut, every element popping in, a graphic that repeats the caption under it, the same effect at even distances.
+- **Uneven is human.** Let a strong sentence stand alone with nothing on it. Put things close together where the story speeds up, and nowhere else.
+
+On the draft, name for yourself the one thing that looks most like a template, and remove or remake it. Do this every time.
+
+When they show an old video, put a page of it from `look` beside a page of your draft and compare: caption shape and place, colours, how often the picture changes, what is never there. Change the draft until both could be from one person, then keep what you found with `say`, with settings where there are some: `say "In their old videos: thin white captions, no highlight" captionFont=AvenirNext-Medium captionActive=#FFFFFF`.
+
 ## Steps
 
 1. `transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` and prints style and transcript. Use the language that is spoken.
@@ -53,13 +68,13 @@ Never skip `learn`: it is how the next video needs fewer words. Do not turn one 
 
 ## Adding
 
-Everything hangs on item ids, so it moves along when something is cut. Everything needs a reason in the words that are said at that moment; if you cannot name it, leave it out. Without a style, be sparing: one thing every 5 to 8 seconds at most, one or two kinds of transition in a video.
+Everything hangs on item ids, so it moves along when something is cut. Everything needs a reason in the words that are said at that moment; if you cannot name it, leave it out. One or two kinds of transition in a video are enough.
 
 ```json
 "shots": [
   {"from": 14, "to": 18, "file": "me.assets/uskudar.jpg", "place": "split", "motion": "in"},
   {"from": 24, "to": 29, "file": "number", "place": "card", "enter": "pop", "data": {"value": "3,5", "after": " kg", "label": "çamur"}},
-  {"from": 40, "to": 47, "file": "oven.html", "place": "full"}
+  {"from": 40, "to": 47, "file": "oven.html", "place": "over"}
 ],
 "transitions": [{"before": 35, "kind": "whip", "sound": "whoosh"}],
 "zooms": [{"from": 39, "to": 43, "scale": 1.25}],
@@ -75,7 +90,7 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 **Where pictures come from**, in this order: files the person gave, a drawing of your own when the thing is an idea, a number or a process, and the web when something real is named: a place, an animal, an object, a work.
 `find picture Galata Kulesi` prints results and writes `found.jpg`: look at it before you choose, a title says little. Then `get 3 VIDEO.edit.json`. English words find more. `find music calm piano` works the same way; you cannot hear, so choose by its tags and say so. Only public domain, CC0 and CC BY are shown, and `render` prints whom to name. Never take a picture from elsewhere on the web unless the person says they may use it. A picture of a real person must be that person.
 
-**Graphics.** `graphics` lists those that come along with their `data`: title, number, list, compare, quote, bars. They take the colours `paper`, `ink`, `accent` and the font `captionFont`. For anything else write an .html page beside the edit: a map that draws itself, a process, a labelled drawing, an animated diagram. It must define `draw(t, d)`, with the seconds since it appeared and its whole length, and draw exactly that moment: no CSS animation, no timers, no links. `window.data`, `--paper`, `--ink`, `--accent`, `--font` are there; on an `over` page `window.free` is `[x, y, width, height]` of the part that covers neither head nor captions. Make it belong to the subject; a generic icon is worse than nothing. Copy `graphics/kit.js` and one of its pages to start.
+**Graphics.** Everything drawn is code, no image generator. The normal way is an .html page beside the edit, written for the sentence: a map that draws itself, a process, a labelled drawing, words that do what they say. Its first line is a comment that says what it is. When the person keeps it, `learn` saves it among their own graphics, and next time its name is enough as `file`. `graphics` lists theirs, and the plain ones for everybody with their `data`: title, number, list, compare, quote, bars. All take the colours `paper`, `ink`, `accent` and the font `captionFont`. It must define `draw(t, d)`, with the seconds since it appeared and its whole length, and draw exactly that moment: no CSS animation, no timers, no links. `window.data`, `--paper`, `--ink`, `--accent`, `--font` are there; on an `over` page `window.free` is `[x, y, width, height]` of the part that covers neither head nor captions. Make it belong to the subject.
 
 ## Settings
 
@@ -88,9 +103,10 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 | `loudness` | -14 | LUFS |
 | `captions` | true | false: no captions at all |
 | `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70 | most words at once, size at 1080 wide, height (0 top, 1 bottom) |
-| `captionColor`, `captionActive`, `captionBox` | #FFFFFF, #FFE08A, empty | the line, the word being said, a plate behind it |
+| `captionColor`, `captionActive`, `captionBox` | #FFFFFF, from the recording, empty | the line, the word being said, a plate behind it |
 | `captionFont`, `captionUpper` | empty, false | a font on this Mac; capitals |
-| `paper`, `ink`, `accent` | #FFF8EC, #2F2A26, #FFD27A | colours of the graphics |
+| `paper`, `ink`, `accent` | from the recording | colours of the graphics |
+| `plate`, `corner` | false, 1 | a plate behind the words of a card, and how round it is, 0 to 10 |
 
 ## Limits
 

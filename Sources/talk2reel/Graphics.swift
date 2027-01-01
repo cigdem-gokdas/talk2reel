@@ -72,6 +72,12 @@ func graphicsFolder() -> URL? {
 }
 
 /// `free` is the part of an over page that covers neither head nor captions.
+/// Pages this person liked. They come before the ones that everybody has.
+let ownGraphics = styleFile.deletingLastPathComponent().appendingPathComponent("graphics")
+func graphic(_ name: String) -> URL? {
+    [ownGraphics, graphicsFolder()].compactMap { $0?.appendingPathComponent(name + ".html") }.first { FileManager.default.fileExists(atPath: $0.path) }
+}
+
 /// Draws a page frame by frame. The page has no clock and no network: it gets `draw(t, d)` with the seconds since it appeared and its whole length.
 @MainActor final class Page: NSObject, WKNavigationDelegate {
     private let view: WKWebView, size: CGSize
@@ -85,7 +91,7 @@ func graphicsFolder() -> URL? {
         if let list = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "talk2reel-offline", encodedContentRuleList: rules) { set.userContentController.add(list) }
         func json(_ v: Any) -> String { String(data: try! JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed]), encoding: .utf8)! }
         let font = settings.captionFont.isEmpty ? "ui-rounded, system-ui" : "'\(settings.captionFont.replacingOccurrences(of: "'", with: ""))', ui-rounded, system-ui"
-        let start = "window.data = \(json(data)); window.place = \(json(place)); window.free = \(json([free.minX, size.height - free.maxY, free.width, free.height].map { Double($0) })); { const s = document.documentElement.style; " + [("paper", settings.paper), ("ink", settings.ink), ("accent", settings.accent), ("font", font)]
+        let start = "window.data = \(json(data)); window.place = \(json(place)); window.corner = \(json(settings.corner)); window.bare = \(json(!settings.plate)); window.free = \(json([free.minX, size.height - free.maxY, free.width, free.height].map { Double($0) })); { const s = document.documentElement.style; " + [("paper", settings.paper), ("ink", settings.ink), ("accent", settings.accent), ("font", font)]
             .map { "s.setProperty('--\($0.0)', \(json($0.1)));" }.joined() + " }"
         set.userContentController.addUserScript(WKUserScript(source: start, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: CGRect(origin: .zero, size: size), configuration: set)
