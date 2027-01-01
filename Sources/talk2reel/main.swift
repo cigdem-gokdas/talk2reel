@@ -3,16 +3,29 @@ import EditCore
 import Speech
 
 let help = """
-talk2reel - cuts a talking video on this Mac
+talk2reel - edits a talking video on this Mac, in the person's own style
 
+See and hear
   talk2reel transcribe <video> [--language tr-TR] [--out video.edit.json]
-  talk2reel show <video.edit.json>
-  talk2reel render <video.edit.json> [--out video.reel.mp4]
+  talk2reel show <video.edit.json>       every word with its number, x = cut
+  talk2reel sentences <video.edit.json>  how each sentence was said: louder, slower, faster
+  talk2reel look <video.edit.json | video> [--from 0] [--to 60] [--out page.jpg]   small pictures on one page
+Make
+  talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft]
   talk2reel check <video.edit.json> <result.mp4>
+  talk2reel graphics                     the graphics that come along, with their words
+  talk2reel find picture|music <words>   free to use in a video, from Wikimedia Commons and Openverse
+  talk2reel get <number> <video.edit.json>
+Style
+  talk2reel style                        what it knows about the person
+  talk2reel study <finished video> [--language tr-TR]      learn from a video they edited elsewhere
+  talk2reel say "<what they said>" [setting=value ...]     a rule for all videos
+  talk2reel learn <video.edit.json>      what they changed since the first render
+  talk2reel forget <number of the rule | name of the video | all>
+  talk2reel skill [--out folder]         writes the style as a skill of their own
+Other
   talk2reel spans <video.edit.json>      the parts that stay, in seconds
   talk2reel languages
-  talk2reel learn <video.edit.json>      what you changed since the first render becomes your style
-  talk2reel style                        what it has learned; the file is ~/.talk2reel/style.json
 """
 
 /// The person's style. It stays on this Mac.
@@ -52,7 +65,7 @@ func show(_ edit: Edit) {
             print(line); line = ""
         }
         if line.isEmpty { line = String(format: "%6.1f ", item.start) }
-        let name = item.kind == .word ? edit.text(item) : String(format: "(sound %.1fs)", item.end - item.start)
+        let name = item.kind == .word ? edit.text(item) : String(format: "(sound %.1fs%@)", item.end - item.start, item.text.isEmpty ? "" : " " + item.text)
         line += " [\(item.id)]\(edit.isCut(item) ? "x" : "")\(name)"
         last = item
     }
@@ -61,7 +74,7 @@ func show(_ edit: Edit) {
     if !bad.isEmpty { print("\nMistakes:\n- " + bad.joined(separator: "\n- ")) }
 }
 
-func check(_ edit: Edit, _ result: URL) async throws -> Bool {
+func check(_ edit: Edit, _ result: URL, folder: URL) async throws -> Bool {
     let source = try await readSound(AVURLAsset(url: URL(fileURLWithPath: edit.source), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
     let spans = keepSpans(edit, source.envelope())
     let asset = AVURLAsset(url: result, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
@@ -77,9 +90,10 @@ func check(_ edit: Edit, _ result: URL) async throws -> Bool {
     let level = sound.loudness() ?? -99
     line(abs(level - edit.settings.loudness) <= 1.5, String(format: "loudness %.1f LUFS, asked %.1f", level, edit.settings.loudness))
     line(sound.peak <= -0.5, String(format: "highest peak %.1f dBFS", sound.peak))
-    let art = CaptionArt(edit.settings)
+    let art = CaptionArt(edit.settings, language: edit.language)
     let small = captions(edit, spans).filter { art.fit($0.words.map(\.text)).size < 0.6 * edit.settings.captionSize * Double(edit.settings.width) / 1080 }
     line(small.isEmpty, "\(small.count) captions too long for the picture")
+    for c in credits(edit, folder) { print("name   \(c)") }
     // Listen to the result again: the recogniser should hear what the edit kept.
     let heard = try await recognise(sound, language: edit.language).map(\.text)
     let kept = edit.items.filter { $0.kind == .word && !edit.isCut($0) }
@@ -96,7 +110,44 @@ func check(_ edit: Edit, _ result: URL) async throws -> Bool {
     return good
 }
 
-var words = Array(CommandLine.arguments.dropFirst())
+func lasting(_ style: Style) throws {
+    try FileManager.default.createDirectory(at: styleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try save(style, styleFile)
+    // A skill written earlier keeps up by itself.
+    if ProcessInfo.processInfo.environment["TALK2REEL_STYLE"] == nil, FileManager.default.fileExists(atPath: ownSkill.path) { try writeSkill(style, ownSkill) }
+}
+let ownSkill = URL(fileURLWithPath: NSHomeDirectory() + "/.claude/skills/my-video-style")
+/// Everything known about the person, with rules an older version kept in a file of its own.
+func told(_ style: Style) -> String {
+    let old = (try? String(contentsOf: styleFile.deletingLastPathComponent().appendingPathComponent("rules.md"), encoding: .utf8)) ?? ""
+    return style.summary() + (old.isEmpty ? "" : "\n\nTheir rules from before:\n" + old)
+}
+
+/// The style as a skill of its own, which can be read, changed, moved to another Mac or given away.
+func writeSkill(_ style: Style, _ folder: URL) throws {
+    let page = folder.appendingPathComponent("SKILL.md"), mark = "<!-- written by talk2reel -->"
+    if let there = try? String(contentsOf: page, encoding: .utf8), !there.contains(mark) { throw Failure("\(page.path) is not from talk2reel, choose another folder with --out") }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try """
+    ---
+    name: \(folder.lastPathComponent)
+    description: The user's own video style, learned from their videos, words and corrections. Use together with talk2reel whenever a video of theirs is edited, cut, captioned or made into a Reel, Short or TikTok.
+    ---
+    \(mark)
+
+    # How this person's videos look
+
+    Edit with the talk2reel skill and follow this page. Where it says nothing, decide yourself. On another Mac, copy `style.json` from this folder to `~/.talk2reel/style.json` first, if there is none yet.
+
+    ```
+    \(told(style))
+    ```
+    """.write(to: page, atomically: true, encoding: .utf8)
+    try save(style, folder.appendingPathComponent("style.json"))
+}
+
+let draft = CommandLine.arguments.contains("--draft")
+var words = CommandLine.arguments.dropFirst().filter { $0 != "--draft" }
 func option(_ name: String) -> String? {
     guard let i = words.firstIndex(of: name), i + 1 < words.count else { return nil }
     let v = words[i + 1]; words.removeSubrange(i...(i + 1)); return v
@@ -106,7 +157,13 @@ func path(_ i: Int) throws -> String {
     return words[i]
 }
 do {
-    let language = option("--language") ?? "tr-TR", out = option("--out")
+    let language = option("--language") ?? "tr-TR", out = option("--out"), begin = option("--from").flatMap(Double.init), stop = option("--to").flatMap(Double.init)
+    func folder(_ p: String) -> URL { URL(fileURLWithPath: p).standardizedFileURL.deletingLastPathComponent() }
+    func video(_ i: Int) throws -> URL {
+        let url = URL(fileURLWithPath: try path(i)).standardizedFileURL
+        guard FileManager.default.fileExists(atPath: url.path) else { throw Failure("cannot find \(url.path)") }
+        return url
+    }
     switch words.first {
     case "transcribe":
         let url = URL(fileURLWithPath: try path(1)).standardizedFileURL
@@ -116,30 +173,95 @@ do {
         let style = try loadStyle()
         var edit = try await transcribe(url, language: language)
         style.apply(to: &edit)
-        if !style.lessons.isEmpty { note("Starts from your style, learned from \(style.lessons.count) videos.") }
         var saved = edit
         // Beside the recording its name is enough, so the file does not tell where your folders are.
         if URL(fileURLWithPath: target).deletingLastPathComponent().standardizedFileURL == url.deletingLastPathComponent() { saved.source = url.lastPathComponent }
         try save(saved, URL(fileURLWithPath: target))
-        note("Wrote \(target)"); show(edit)
+        note("Wrote \(target)"); print("STYLE OF THE PERSON\n" + told(style) + "\n\nTRANSCRIPT"); show(edit)
     case "show": show(try load(try path(1)))
     case "render":
         let p = try path(1), edit = try load(p)
-        try await render(edit, to: URL(fileURLWithPath: out ?? URL(fileURLWithPath: edit.source).deletingPathExtension().path + ".reel.mp4"), replace: out == nil)
-        // The first render is the proposal. What the person changes afterwards is what can be learned.
-        if !FileManager.default.fileExists(atPath: proposal(of: p).path) { try save(edit, proposal(of: p)) }
+        let name = URL(fileURLWithPath: edit.source).deletingPathExtension().path + (draft ? ".draft.mp4" : ".reel.mp4")
+        try await render(edit, to: URL(fileURLWithPath: out ?? name), replace: out == nil, folder: folder(p), draft: draft)
+        for c in credits(edit, folder(p)) { print("Name in the post: \(c)") }
+        // The first full render is what the person sees first. What changes afterwards is what can be learned.
+        if !draft, !FileManager.default.fileExists(atPath: proposal(of: p).path) { try save(edit, proposal(of: p)) }
     case "learn":
         let p = try path(1), first = proposal(of: p)
         guard FileManager.default.fileExists(atPath: first.path) else { throw Failure("there is no \(first.lastPathComponent): it is written by the first render") }
         var style = try loadStyle()
         do { style.learn(try Lesson(proposal: try load(first.path), final: try load(p))) }
         catch is Lesson.NotTheSame { throw Failure("\(first.lastPathComponent) belongs to another transcript of this video") }
-        try FileManager.default.createDirectory(at: styleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try save(style, styleFile)
+        try lasting(style)
         print(style.summary())
-    case "style": print(try loadStyle().summary())
+    case "say":
+        var style = try loadStyle(), set: [String: String] = [:]
+        for w in words.dropFirst(2) {
+            guard let i = w.firstIndex(of: "=") else { throw Failure("\"\(w)\" must look like setting=value. Put the sentence in quotes") }
+            set[String(w[..<i])] = String(w[w.index(after: i)...])
+        }
+        try style.learn(Rule(try path(1), set: set)); try lasting(style)
+        print(style.summary())
+    case "study":
+        let e = try await study(try video(1), language: language)
+        var style = try loadStyle()
+        style.learn(e); try lasting(style)
+        print(style.summary())
+    case "forget":
+        var style = try loadStyle()
+        let what = try path(1)
+        if what == "all" { style = Style() }
+        else if let n = Int(what), style.rules.indices.contains(n - 1) { style.rules.remove(at: n - 1) }
+        else if style.examples.contains(where: { $0.name == what }) { style.examples.removeAll { $0.name == what } }
+        else { throw Failure("nothing is called \(what). See: talk2reel style") }
+        try lasting(style)
+        print(style.summary())
+    case "skill":
+        let target = out.map { URL(fileURLWithPath: $0).standardizedFileURL } ?? ownSkill
+        try writeSkill(try loadStyle(), target)
+        print("Wrote \(target.path)")
+    case "sentences":
+        let edit = try load(try path(1))
+        let sound = try await readSound(AVURLAsset(url: URL(fileURLWithPath: edit.source), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
+        let all = sentences(edit, sound.envelope()), usual = all.map(\.pace).sorted().dropFirst(all.count / 2).first ?? 1
+        print("items    time  long  dB    words/s")
+        for s in all {
+            let marks = [s.level > 2 ? "louder" : s.level < -3 ? "quieter" : "", s.pace > 1.3 * usual ? "faster" : s.pace < 0.7 * usual ? "slower" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+            print(String(format: "%d-%d  %.1f  %.1fs  %+.1f  %.1f  ", s.from, s.to, s.start, s.end - s.start, s.level, s.pace) + (marks.isEmpty ? "" : "<\(marks)> ") + s.text)
+        }
+    case "look":
+        let p = try path(1)
+        var times: [(time: Double, name: String)] = [], url = try video(1), base = url.deletingPathExtension().path
+        if p.hasSuffix(".json") {
+            let edit = try load(p)
+            url = URL(fileURLWithPath: edit.source); base = String(p.dropLast(p.hasSuffix(".edit.json") ? 10 : 5))
+            let sound = try await readSound(AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
+            times = sentences(edit, sound.envelope()).map { (($0.start + $0.end) / 2, String(format: "[%d] %.1f", $0.from, ($0.start + $0.end) / 2)) }
+        } else {
+            let length = try await AVURLAsset(url: url).load(.duration).seconds, a = begin ?? 0, b = min(stop ?? length, length)
+            times = (0..<32).map { a + (b - a) * (Double($0) + 0.5) / 32 }.map { ($0, String(format: "%.1f", $0)) }
+        }
+        times = times.filter { $0.time >= begin ?? 0 && $0.time <= stop ?? .infinity }
+        if times.count > 32 { let all = times; times = (0..<32).map { all[$0 * all.count / 32] } }
+        let page = URL(fileURLWithPath: out ?? base + ".look.jpg")
+        if sameFile(page, url) || (out != nil && FileManager.default.fileExists(atPath: page.path)) { throw Failure("\(page.path) exists already, choose another name with --out") }
+        try await contactSheet(url, times: times, to: page)
+        print(page.path)
+    case "graphics":
+        guard let g = graphicsFolder() else { throw Failure("the folder graphics is missing beside the tool") }
+        for f in try FileManager.default.contentsOfDirectory(at: g, includingPropertiesForKeys: nil).filter({ $0.pathExtension == "html" }).sorted(by: { $0.path < $1.path }) {
+            let about = (try? String(contentsOf: f, encoding: .utf8))?.split(separator: "\n").first.map { $0.replacingOccurrences(of: "<!-- ", with: "").replacingOccurrences(of: " -->", with: "") } ?? ""
+            print("\(f.deletingPathExtension().lastPathComponent): \(about)")
+        }
+        print("\nOne of your own: any .html page beside the edit. Copy from \(g.path)")
+    case "find":
+        let kind = try path(1), query = words.dropFirst(2).joined(separator: " ")
+        guard ["picture", "music"].contains(kind), !query.isEmpty else { throw Failure("talk2reel find picture|music <words>") }
+        try await find(query, music: kind == "music")
+    case "get": try await get(try path(1), for: try path(2))
+    case "style": print(told(try loadStyle()))
     case "check":
-        if !(try await check(try load(try path(1)), URL(fileURLWithPath: try path(2)))) { exit(1) }
+        if !(try await check(try load(try path(1)), URL(fileURLWithPath: try path(2)), folder: folder(try path(1)))) { exit(1) }
     case "spans":
         let edit = try load(try path(1))
         let sound = try await readSound(AVURLAsset(url: URL(fileURLWithPath: edit.source), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))

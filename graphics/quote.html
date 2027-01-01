@@ -1,0 +1,5 @@
+<!-- Words that arrive one by one. data: text, who -->
+<meta charset="utf-8"><body><script src="kit.js"></script><style>.q { font-size: calc(8.4 * var(--u)) } .q span { display: inline-block; margin-right: .26em } .bar { width: calc(12 * var(--u)); height: calc(1.6 * var(--u)); border-radius: 9em; background: var(--accent); margin-bottom: calc(4 * var(--u)); transform-origin: left } .small { margin-top: 1em }</style><script>
+const bar = el('div', 'bar'), q = el('div', 'q'), w = (data.text || '').split(/\s+/).map(x => el('span', '', x, q)), by = data.who ? el('div', 'small', data.who) : null; fit();
+function draw(t, d) { bar.style.transform = `scaleX(${E(t / .4)})`; const step = Math.min(.14, d * .5 / w.length); w.forEach((e, i) => see(e, E((t - .15 - i * step) / .3), 22)); if (by) see(by, E((t - .3 - w.length * step) / .4)) }
+</script>

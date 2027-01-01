@@ -10,7 +10,10 @@ func sameFile(_ a: URL, _ b: URL) -> Bool {
 }
 
 /// `replace` is only for the name this tool chose itself. A file that was there under a chosen name stays.
-func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
+/// A draft is half the size: quick, for looking at before the person sees anything.
+func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool = false) async throws {
+    var edit = whole
+    if draft { edit.settings.width = whole.settings.width / 4 * 2; edit.settings.height = whole.settings.height / 4 * 2 }
     let problems = edit.problems()
     if !problems.isEmpty { throw Failure("the edit has mistakes:\n- " + problems.joined(separator: "\n- ")) }
     let source = URL(fileURLWithPath: edit.source)
@@ -46,28 +49,47 @@ func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
     }
     let total = at
 
+    // Written elsewhere and moved when complete, so nothing half done or left over lies beside the recording.
+    let files = FileManager.default
+    let desk = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: out, create: true)
+    defer { try? files.removeItem(at: desk) }
+    // Stopped halfway (Ctrl-C), the half video goes too.
+    let stops = [SIGINT, SIGTERM].map { sig in
+        signal(sig, SIG_IGN)
+        let s = DispatchSource.makeSignalSource(signal: sig, queue: .global())
+        s.setEventHandler { try? FileManager.default.removeItem(at: desk); _exit(130) }
+        s.resume()
+        return s
+    }
+    defer { stops.forEach { $0.cancel() } }
+    let pieces = try edit.music.map { (music: $0, file: try locate($0.file, folder)) }
     let faces = try await FaceTrack(asset, spans)
     if faces.points.isEmpty { note("No face found, the crop stays in the middle.") }
+    let natural = try await video.load(.naturalSize).applying(track.preferredTransform)
+    let framing = Framing(faces: faces, spans: spans, starts: starts, size: CGSize(width: abs(natural.width), height: abs(natural.height)), step: set.zoom)
+    let stage = try await Stage(edit, spans, framing: framing, scale: Double(set.width) / Double(whole.settings.width), folder: folder, desk: desk)
     let lines = set.captions ? captions(edit, spans) : []
-    let art = CaptionArt(set)
+    if !set.captionFont.isEmpty, CaptionArt.named(set.captionFont, 20) == nil { note("There is no font called \"\(set.captionFont)\" on this Mac, the normal one is used.") }
+    let art = CaptionArt(set, language: edit.language)
+    // On a drawn page the outline of the captions would look dirty: there they stand on a plate.
+    var onPage = set
+    if set.captionBox.isEmpty { onPage.captionBox = set.ink; onPage.captionColor = set.paper; onPage.captionActive = set.accent }
+    let pageArt = CaptionArt(onPage, language: edit.language)
     let W = Double(set.width), H = Double(set.height)
 
     let look = try await AVMutableVideoComposition.videoComposition(with: film) { request in
         let t = request.compositionTime.seconds
-        let i = max(0, (starts.firstIndex { $0 > t + 1e-6 } ?? starts.count) - 1)
         var image = request.sourceImage
         image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
-        let w = image.extent.width, h = image.extent.height
-        let scale = max(W / w, H / h) * (i % 2 == 1 ? set.zoom : 1)
-        let face = faces.centre(spans[i].start + t - starts[i], in: spans[i]) ?? (0.5, 0.5)
-        // The face sits a little above the middle.
-        let x = min(max(face.x * w * scale - W / 2, 0), w * scale - W)
-        let y = min(max(face.y * h * scale - H * 0.58, 0), h * scale - H)
-        image = image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: scale, y: scale).concatenating(.init(translationX: -x, y: -y)))
+        let box = stage.speakerBox(t), c = framing.cut(t, box.size, zoom: stage.zoom(t))
+        image = stage.graded(image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: c.scale, y: c.scale).concatenating(.init(translationX: box.minX - c.x, y: -c.y)))).cropped(to: box)
+        image = stage.draw(image, at: t)
         if let line = lines.last(where: { $0.start <= t + 1e-6 }), t < line.end {
             let active = line.words.lastIndex { $0.start <= t + 1e-6 } ?? 0
-            let caption = art.image(line.words.map(\.text), active: active)
-            let cy = min(max(H * (1 - set.captionY) - caption.extent.height / 2, 0), H - caption.extent.height)
+            let caption = (stage.page(t) ? pageArt : art).image(line.words.map(\.text), active: active)
+            // In a split the line sits on the border, where it covers neither face nor picture.
+            let down = H > W && stage.split(t) > 0.5 ? 0.5 : set.captionY
+            let cy = min(max(H * (1 - down) - caption.extent.height / 2, 0), H - caption.extent.height)
             image = caption.transformed(by: .init(translationX: ((W - caption.extent.width) / 2).rounded(), y: cy.rounded())).composited(over: image)
         }
         request.finish(with: image.cropped(to: CGRect(x: 0, y: 0, width: W, height: H)), context: nil)
@@ -93,22 +115,21 @@ func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
         }
     }
     mix.normalise(to: set.loudness)
-
-    // Written elsewhere and moved when complete, so nothing half done or left over lies beside the recording.
-    let files = FileManager.default
-    let desk = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: out, create: true)
-    defer { try? files.removeItem(at: desk) }
-    // Stopped halfway (Ctrl-C), the half video goes too.
-    let stops = [SIGINT, SIGTERM].map { sig in
-        signal(sig, SIG_IGN)
-        let s = DispatchSource.makeSignalSource(signal: sig, queue: .global())
-        s.setEventHandler { try? FileManager.default.removeItem(at: desk); _exit(130) }
-        s.resume()
-        return s
+    let talk = edit.items.filter { $0.kind == .word && !edit.isCut($0) }.compactMap { edit.window($0.id, $0.id, spans) }
+    let end = Double(total) / Double(fps)
+    let voiceAlone = mix
+    for p in pieces {
+        let tune = try await readSound(AVURLAsset(url: p.file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
+        let w = p.music.from.flatMap { a in p.music.to.flatMap { edit.window(a, $0, spans) } } ?? Span(0, end)
+        var layer = voiceAlone   // measured against the voice, not against the music before it
+        layer.add(tune, p.music, in: w, speech: talk)
+        for i in mix.samples.indices { mix.samples[i] += layer.samples[i] - voiceAlone.samples[i] }
     }
-    defer { stops.forEach { $0.cancel() } }
-    let draft = desk.appendingPathComponent("draft." + (out.pathExtension.isEmpty ? "mp4" : out.pathExtension))
-    let writer = try AVAssetWriter(outputURL: draft, fileType: out.pathExtension.lowercased() == "mov" ? .mov : .mp4)
+    for e in stage.effects { mix.add(effect: e.name, at: e.time) }
+    if !pieces.isEmpty || !stage.effects.isEmpty { mix.normalise(to: set.loudness) }
+
+    let half = desk.appendingPathComponent("draft." + (out.pathExtension.isEmpty ? "mp4" : out.pathExtension))
+    let writer = try AVAssetWriter(outputURL: half, fileType: out.pathExtension.lowercased() == "mov" ? .mov : .mp4)
     writer.shouldOptimizeForNetworkUse = true
     let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: set.width, AVVideoHeightKey: set.height,
@@ -145,7 +166,7 @@ func render(_ edit: Edit, to out: URL, replace: Bool) async throws {
     guard writer.status == .completed else { throw writer.error ?? Failure("cannot finish \(out.path)") }
     try mayWrite()
     try? files.removeItem(at: out)
-    try files.moveItem(at: draft, to: out)
+    try files.moveItem(at: half, to: out)
     note(String(format: "%@  %.1f s, was %.1f s, %d cuts", out.path, Double(total) / Double(fps), edit.duration, max(0, spans.count - 1)))
 }
 

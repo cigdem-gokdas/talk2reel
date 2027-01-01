@@ -2,22 +2,24 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="art/hero-mobile-dark.svg">
     <source media="(max-width: 600px)" srcset="art/hero-mobile-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="art/hero-dark.svg">
-    <img src="art/hero-light.svg" width="860" alt="talk2reel. A recording of you talking in, a captioned vertical video out, cut on your Mac. A Claude skill that uses nothing but Apple&#x27;s own frameworks. Bars of speech lose their pauses beside a phone that shows a talking person with a caption.">
+    <img src="art/hero-light.svg" width="860" alt="talk2reel. Hand over a recording of you talking, get it back edited the way you like it. A Claude skill that uses nothing but Apple&#x27;s own frameworks. Bars of speech lose their pauses beside a phone that shows a talking person with a caption.">
 </picture>
 
 # talk2reel
 
 [Türkçe](README.tr.md)
 
-For people who film themselves talking and dislike editing. You give Claude the recording. It reads what you said, takes out the silences, the "um"s and the sentences you started twice, and gives you back a vertical video that follows your face, with captions that light up word by word.
+For people who film themselves talking and dislike editing. You give Claude the recording and, if you like, a sentence about what you want. It takes out the silences, the "um"s and the sentences you started twice, finds what matters, and adds what suits you: captions or none, transitions, pictures of what you mention, graphics drawn in code, a zoom on the important sentence, free music. It remembers what you liked, so the next video needs fewer words.
 
-The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 1,100 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
+There are no setup questions. It learns from what you say, from a video you edited before, and from what you change.
+
+The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 2,400 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
 
 **Experimental.** Measured on test videos and three conference talks. No iPhone recording has been tried yet.
 
-<img src="docs/talk.webp" width="860" alt="Left: a wide shot of a man speaking at a lectern. Right: two vertical frames made from it, his face in the middle, with Turkish captions, the word being said in yellow">
+<img src="docs/talk.webp" width="860" alt="Left: a wide shot of a man speaking at a lectern. Right: four vertical frames made from it. The Bosphorus above him while he names Üsküdar, a card with his job under his chin, a closer view of his face, and a drawn page with two overlapping circles for his two communities">
 
-Left, the recording. Right, two moments of the result. The talk went from 198 to 165 seconds with 33 cuts.
+Left, the recording. Right, four moments of one result: a photo found on the web while he names the place, a card that keeps clear of his face, a zoom, and a graphic that Claude wrote for this sentence. 50 seconds became 22.
 
 ## Run it
 
@@ -36,7 +38,11 @@ That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk
 
 Then open Claude Code where your recording is and say:
 
-> Edit me.mov into a reel. I speak Turkish.
+> Edit me.mov into a reel. I speak Turkish. No captions, quick transitions, calm music.
+
+Have a video you already like? Say so first, it is measured and looked at:
+
+> This is how I edit: old.mp4. Do me.mov like that.
 
 A clone builds the tool on its first run, about 20 seconds. The first time you use a language, macOS may fetch its speech model from Apple.
 
@@ -71,6 +77,12 @@ Everything Claude decides is in one file, `me.edit.json`. You can change it by h
 |---|---|
 | `cuts` | `{"from": 9, "to": 9, "why": "um"}`: items by number, both ends included |
 | `fixes` | `{"11": "yoğurmak"}`: a caption the recogniser misheard |
+| `shots` | `{"from": 14, "to": 18, "file": "tower.jpg", "place": "split"}`: a picture, clip or graphic while those words are said. `full`, `split`, `card` or `over` |
+| `transitions` | `{"before": 35, "kind": "whip"}`: `whip`, `zoom`, `blur`, `flash`, `dip`, `fade`, `push`, `wipe`, `circle` |
+| `zooms` | `{"from": 39, "to": 43, "scale": 1.25}`: closer while this is said |
+| `music` | `{"file": "calm.mp3", "under": 18}`: 18 LU under the voice, louder where nobody talks |
+
+Everything hangs on the words, so it moves along when you cut something. A `sound` on a shot or transition can be `whoosh`, `pop` or `tick`.
 
 | Setting | Default | |
 |---|---|---|
@@ -80,23 +92,45 @@ Everything Claude decides is in one file, `me.edit.json`. You can change it by h
 | `loudness` | -14 | LUFS |
 | `captions` | true | |
 | `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70 | words at once, size, height on the screen |
-| `captionColor`, `captionActive` | #FFFFFF, #FFE08A | the line, the word being said |
+| `captionColor`, `captionActive`, `captionBox` | #FFFFFF, #FFE08A, none | the line, the word being said, a plate behind it |
+| `captionFont`, `captionUpper` | rounded, false | any font on your Mac, capitals |
+| `look` | none | `warm`, `cool`, `vivid`, `soft`, `mono` |
+| `paper`, `ink`, `accent` | #FFF8EC, #2F2A26, #FFD27A | colours of the graphics |
 
 `bin/talk2reel languages` lists the 54 languages and regions macOS can write down. Turkish is the one that was measured.
 
-## Your style
-
-Correct the first result as you like: put a sentence back, make the captions shorter, spell a name right. When the video is right, say so, or run:
+## Pictures, graphics and music
 
 ```bash
-bin/talk2reel learn ~/Movies/me.edit.json
+bin/talk2reel find picture Galata Tower            # free to use, with a page of previews
+bin/talk2reel find music calm piano
+bin/talk2reel get 3 ~/Movies/me.edit.json          # into me.assets, with the name of its maker
+bin/talk2reel graphics                             # title, number, list, compare, quote, bars
 ```
 
-It compares the first render with yours and writes the difference to `~/.talk2reel/style.json`, on your Mac. A thing you did in two videos is a habit, and the next video starts with it: caption look, length of pauses, spellings of names. Cuts you keep putting back are named, so Claude stops proposing them. `bin/talk2reel style` shows all of it, and deleting the file forgets it.
+Searches go to Wikimedia Commons and Openverse and show only public domain, CC0 and CC BY. `render` prints whom your post has to name. Your own pictures and clips work the same way: put the file name into `shots`.
 
-It counts, it does not guess: there is no trained model behind it, and with fewer than two corrected videos it knows nothing.
+A graphic is an .html page with one function, `draw(t, d)`, so Claude can write a new one for your sentence. It is drawn frame by frame, without network.
 
-From a long recording Claude first offers two or three moments that stand on their own, with their times, and you choose.
+## Your style
+
+| You | It learns |
+|---|---|
+| say it: "no captions, ever" | at once. `bin/talk2reel say "no captions, ever" captions=false` |
+| show a video you finished | at once: shape, pace, captions and their place, silences, loudness. `bin/talk2reel study old.mp4` |
+| correct a result | after the second time: caption look, pauses, spellings, which cuts you put back, and which transitions, graphics and sounds you keep, remove or ask for. `bin/talk2reel learn ~/Movies/me.edit.json` |
+
+What you said beats what you showed, and two later corrections beat both. The next video starts from all of it:
+
+```
+  transition whip: shown 2, kept 2, asked for 0 more, 3.5 a minute. they keep it: part of their style
+  music: shown 0, kept 0, asked for 2 more, 3.5 a minute. they ask for it: use it without being told
+  transition flash: shown 4, kept 0, asked for 0 more, 0.0 a minute. they take it out: stop using it
+```
+
+`bin/talk2reel style` shows everything, `forget` removes one thing or all. It stays in `~/.talk2reel/style.json` on your Mac. `bin/talk2reel skill` writes it as a Claude skill of your own, `my-video-style`, to read, move or share.
+
+It counts and keeps your sentences; there is no trained model behind it. From a long recording Claude first offers two or three moments that stand on their own, and you choose.
 
 ## How it works
 
@@ -104,7 +138,7 @@ From a long recording Claude first offers two or three moments that stand on the
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="art/flow-mobile-dark.svg">
     <source media="(max-width: 600px)" srcset="art/flow-mobile-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="art/flow-dark.svg">
-    <img src="art/flow-light.svg" width="860" alt="From recording to video: Apple Speech hears the words, Claude or you choose the cuts in one JSON file, the cuts fall on whole frames, Vision finds the face and Core Image draws the captions, a 9:16 video comes out, and check listens to it again">
+    <img src="art/flow-light.svg" width="860" alt="From recording to video: Apple Speech hears the words, Claude chooses cuts and additions in your style, the cuts fall on whole frames, pictures, graphics and captions are drawn, the video comes out, and what you say about it is kept in style.json for the next one">
 </picture>
 
 | Part | Technology | What it does here |
@@ -114,14 +148,18 @@ From a long recording Claude first offers two or three moments that stand on the
 | Cuts | own code | on whole frames for the picture, on the matching sample for the sound, never inside a kept word |
 | Face | Vision | the crop stands still while you do, and pans when you walk |
 | Picture | AVFoundation, Core Image, Core Text | crop, captions, HDR to normal colours, H.264 |
+| Graphics | WebKit | each page is drawn frame by frame into a see-through film |
+| Transitions, looks | Core Image | nine kinds, on real cuts only |
+| Music | own code | measured against the voice, lowered while you talk, looped, faded |
+| Other sounds | SoundAnalysis | names laughter or applause in the recording, notices music in an old video |
 | Loudness | own code | ITU-R BS.1770 meter and a limiter |
-| Choosing | Claude, by [SKILL.md](SKILL.md) | which repeats and false starts go |
+| Choosing | Claude, by [SKILL.md](SKILL.md) | what goes, what matters, what is added |
 
-`Sources/EditCore` is the arithmetic without any video and has the unit tests. `Sources/talk2reel` is everything that touches a file.
+`Sources/EditCore` is the arithmetic without any video and has the unit tests. `Sources/talk2reel` is everything that touches a file. `graphics` holds the pages.
 
 ## Measured
 
-30 December 2026, MacBook with M3 and 8 GB.
+30 December 2026 where no other date stands, MacBook with M3 and 8 GB.
 
 | Question | Result |
 |---|---|
@@ -129,23 +167,28 @@ From a long recording Claude first offers two or three moments that stand on the
 | Are sentences clipped? | 0 of 20 in those videos, against the times they were made with |
 | How often is a Turkish word wrong? | 10.9% of 2,166 words read by people ([FLEURS](https://huggingface.co/datasets/google/fleurs), 124 clips, 25 minutes). By letter 3.3% |
 | Do cuts harm real speech? | In 10 minutes of three talks, a second listening missed 8.9% of the words beside cuts and 5.5% of the others. So a little: listen to the cuts |
-| How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render |
+| How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render. 22 s of video with a photo, two graphics and music: 12 s |
+| Does it read an old video right? | On one of its own results: caption height 0.70 (true 0.70), 4 words (4), size 81 (82). Silences come out too long when the room is noisy, and quiet music is only suspected |
+| Do the additions work? | 1 January 2027: every transition, place and graphic in a vertical and a wide test video, music 18 LU under the voice |
 
 ```bash
-swift test                                                   # 17 tests
+swift test                                                   # 28 tests
 mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .build/tv/make && swiftc -O tests-video/marks.swift -o .build/tv/marks
 .build/tv/make hdr .build/tv/hdr.mov && python3 tests-video/run.py hdr
+.build/tv/make landscape .build/tv/landscape.mov && python3 tests-video/extras.py vertical
 ```
 
 ## Limits
 
 - One in ten Turkish words needs a look, mostly names and endings. Claude corrects what the context makes certain.
-- One speaker, one recording. No music, no pictures over the video.
+- One speaker, one recording.
+- Claude judges by your words and by still pictures. It cannot hear the music it picks, only read its tags: listen before you post.
+- The free searches have limits: Openverse allows ten a day without a key, and Commons is sometimes too busy.
 - The sound is held in memory: keep recordings under 30 minutes.
-- **What leaves your Mac:** with Claude, the text of what you said goes to Claude, because Claude chooses the cuts. Picture and sound do not. Without Claude, nothing.
+- **What leaves your Mac:** with Claude, the text of what you said and small still pictures of the video go to Claude, because it chooses by them. The video and its sound do not. A search sends its words to Wikimedia and Openverse. Without Claude and without a search, nothing.
 
 Built by Çiğdem Gökdaş with Claude Code. Something broke? [Open an issue](https://github.com/cigdem-gokdas/talk2reel/issues) with the output of `check`.
 
 **Want to help?** [CONTRIBUTING.md](CONTRIBUTING.md) lists what nobody has tried yet, and what is missing.
 
-[Apache 2.0](LICENSE). The pictured talk is [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm) by the Wikimedians of Turkic Languages User Group, CC BY 3.0, cropped and captioned here.
+[Apache 2.0](LICENSE). The pictured talk is [Wikidata Istanbul 2022, Hakan Özdemir](https://commons.wikimedia.org/wiki/File:Wikidata_Istanbul_2022_-_A%C3%A7%C4%B1l%C4%B1%C5%9F_B%C3%B6l%C3%BCm%C3%BC,_Hakan_%C3%96zdemir_(1._G%C3%BCn,_T%C3%BCrk%C3%A7e).webm) by the Wikimedians of Turkic Languages User Group, CC BY 3.0, edited here. In it, [View of the Maiden Tower](https://www.flickr.com/photos/45188029@N07/5197972911) by The Puzzler, CC BY 2.0.

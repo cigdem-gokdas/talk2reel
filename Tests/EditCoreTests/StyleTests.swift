@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import EditCore
 
@@ -46,4 +47,50 @@ private func lesson(_ n: Int, _ change: (inout Edit) -> Void) throws -> Lesson {
     #expect(s.lessons.count == 1 && s.start().zoom == 1.06)
     var other = video(1, ["a"]); other.settings.zoom = 1
     #expect(throws: Lesson.NotTheSame.self) { try Lesson(proposal: video(1, ["b"]), final: other) }
+}
+
+private func day(_ n: Double) -> Date { Date(timeIntervalSinceReferenceDate: n * 86_400) }
+
+@Test func wordsCountAtOnceAndBeatAnExample() throws {
+    var s = Style()
+    s.learn(Example(name: "old.mp4", set: ["captions": "true", "maxPause": "0.20"], facts: [], date: day(5)))
+    #expect(s.start().maxPause == 0.2 && s.start().captions)
+    try s.learn(Rule("no captions please", set: ["captions": "false"], date: day(1)))
+    #expect(!s.start().captions && s.start().maxPause == 0.2, "said beats shown, whatever came first")
+    #expect(throws: Style.Wrong.self) { try s.learn(Rule("x", set: ["captoins": "false"])) }
+    #expect(throws: Style.Wrong.self) { try s.learn(Rule("x", set: ["zoom": "big"])) }
+    #expect(throws: Style.Wrong.self) { try s.learn(Rule("x", set: ["zoom": "40"])) }
+    #expect(s.rules.count == 1)
+}
+
+@Test func laterCorrectionsChangeARuleEarlierOnesDoNot() throws {
+    func lesson(_ n: Int, _ words: Int) throws -> Lesson {
+        let p = video(n, ["a", "b", "c"]); var f = p; f.settings.captionWords = words
+        return try Lesson(proposal: p, final: f, date: day(Double(n)))
+    }
+    var s = Style()
+    s.learn(try lesson(1, 2)); s.learn(try lesson(2, 2))
+    try s.learn(Rule("six words", set: ["captionWords": "6"], date: day(3)))
+    #expect(s.start().captionWords == 6)
+    s.learn(try lesson(4, 3)); #expect(s.start().captionWords == 6)
+    s.learn(try lesson(5, 3)); #expect(s.start().captionWords == 3)
+}
+
+@Test func tasteForThingsThatAreAdded() throws {
+    var s = Style()
+    for n in 1...2 {
+        var p = video(n, ["a", "b", "c", "d"]), f = p
+        p.transitions = [2, 3].map { Transition(before: $0, kind: "flash") }; p.shots = [Shot(from: 1, to: 2, file: "number", place: "card")]
+        f.shots = p.shots; f.music = [Music(file: "m.mp3")]
+        s.learn(try Lesson(proposal: p, final: f))
+    }
+    let t = Dictionary(uniqueKeysWithValues: s.taste().map { ($0.kind, $0) })
+    #expect(t["transition flash"]!.verdict.contains("stop") && t["music"]!.verdict.contains("without being told") && t["graphic number, card"]!.verdict.contains("keep"))
+    let back = try JSONDecoder().decode(Style.self, from: JSONEncoder().encode(s))
+    #expect(back == s)
+}
+
+@Test func stylesOfTheFirstVersionStillOpen() throws {
+    let old = #"{"lessons":[{"id":"a","reasons":{"um":[2,2]},"removed":[],"restored":[],"spellings":{},"settings":{"captionWords":2}},{"id":"b","reasons":{},"removed":[],"restored":[],"spellings":{},"settings":{"captionWords":2}}]}"#
+    #expect(try JSONDecoder().decode(Style.self, from: Data(old.utf8)).start().captionWords == 2)
 }

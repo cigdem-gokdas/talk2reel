@@ -26,14 +26,14 @@ def reel(t=1):
     return s
 
 
-T = {"en": dict(line="A recording of you talking in. A captioned vertical video out, cut on your Mac.", note="a Claude skill, nothing but Apple's own frameworks",
-                alt="talk2reel. A recording of you talking in, a captioned vertical video out, cut on your Mac. A Claude skill that uses nothing but Apple's own frameworks. Bars of speech lose their pauses beside a phone that shows a talking person with a caption.",
-                flow=(("Recording", "any direction"), ("Hear", "Apple Speech"), ("Choose", "Claude or you"), ("Cut", "on whole frames"), ("Draw", "Vision, Core Image"), ("Video", "9:16, captions"), ("Listen again", "check")),
-                flow_alt="From recording to video: Apple Speech hears the words, Claude or you choose the cuts in one JSON file, the cuts fall on whole frames, Vision finds the face and Core Image draws the captions, a 9:16 video comes out, and check listens to it again"),
-     "tr": dict(line="Konuştuğun kaydı ver, altyazılı dikey videonu al. Kurgu Mac'inde yapılır.", note="bir Claude skill'i, yalnız Apple'ın kendi çatılarıyla",
-                alt="talk2reel. Konuştuğun kaydı ver, altyazılı dikey videonu al. Kurgu Mac'inde, yalnız Apple'ın kendi çatılarıyla yapılır. Ses çubuklarının arasındaki boşluklar kapanıyor, yanda bir telefonda altyazıyla konuşan biri var.",
-                flow=(("Kayıt", "her yönde"), ("Dinle", "Apple Speech"), ("Seç", "Claude ya da sen"), ("Kes", "tam karede"), ("Çiz", "Vision, Core Image"), ("Video", "9:16, altyazılı"), ("Yeniden dinle", "check")),
-                flow_alt="Kayıttan videoya: Apple Speech kelimeleri duyar, kesilecek yerleri Claude ya da sen tek bir JSON dosyasında seçersin, kesimler tam kareye denk gelir, Vision yüzü bulur, Core Image altyazıyı çizer, 9:16 video çıkar ve check onu yeniden dinler")}
+T = {"en": dict(line="Hand over a recording of you talking. Get it back edited the way you like it.", note="a Claude skill, nothing but Apple's own frameworks",
+                alt="talk2reel. Hand over a recording of you talking, get it back edited the way you like it. A Claude skill that uses nothing but Apple's own frameworks. Bars of speech lose their pauses beside a phone that shows a talking person with a caption.",
+                flow=(("Recording", "any direction"), ("Hear", "Apple Speech"), ("Choose", "Claude, in your style"), ("Cut", "on whole frames"), ("Draw", "pictures, graphics"), ("Video", "with music, or not"), ("Your words", "style.json")),
+                flow_alt="From recording to video: Apple Speech hears the words, Claude chooses cuts and additions in your style, the cuts fall on whole frames, pictures, graphics and captions are drawn, the video comes out, and what you say about it is kept in style.json for the next one"),
+     "tr": dict(line="Konuştuğun kaydı ver, sevdiğin gibi kurgulanmış videonu al.", note="bir Claude skill'i, yalnız Apple'ın kendi çatılarıyla",
+                alt="talk2reel. Konuştuğun kaydı ver, sevdiğin gibi kurgulanmış videonu al. Kurgu Mac'inde, yalnız Apple'ın kendi çatılarıyla yapılır. Ses çubuklarının arasındaki boşluklar kapanıyor, yanda bir telefonda altyazıyla konuşan biri var.",
+                flow=(("Kayıt", "her yönde"), ("Dinle", "Apple Speech"), ("Seç", "Claude, senin tarzınla"), ("Kes", "tam karede"), ("Çiz", "görsel, grafik"), ("Video", "müzikli ya da sade"), ("Senin sözün", "style.json")),
+                flow_alt="Kayıttan videoya: Apple Speech kelimeleri duyar, Claude kesimleri ve eklenecekleri senin tarzınla seçer, kesimler tam kareye denk gelir, görseller, grafikler ve altyazı çizilir, video çıkar, onun hakkında söylediklerin sonraki video için style.json dosyasında kalır")}
 for lang, w in T.items():
     out = "art" if lang == "en" else "art/tr"
     save(hero("talk2reel", w["line"], reel, w["note"], frames=6), "hero", (860, 300), (440, 500), w["alt"], out)

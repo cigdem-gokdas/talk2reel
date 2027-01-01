@@ -1,0 +1,7 @@
+<!-- A headline with a marker line under one part. data: text, mark (words of the text to underline), small -->
+<meta charset="utf-8"><body><script src="kit.js"></script><style>.t { font-size: calc(10 * var(--u)) } .m { background: linear-gradient(var(--accent), var(--accent)) 0 92% / 0 .38em no-repeat }</style><script>
+const t1 = el('div', 't'), [a, b] = data.mark && data.text.includes(data.mark) ? data.text.split(data.mark) : [data.text, ''];
+t1.append(a); const m = data.mark && data.text.includes(data.mark) ? el('span', 'm', data.mark, t1) : null; t1.append(b);
+const s = data.small ? el('div', 'small', data.small) : null; fit();
+function draw(t) { see(t1, E(t / .45)); if (m) m.style.backgroundSize = `${100 * E((t - .35) / .5)}% .38em`; if (s) see(s, E((t - .3) / .4)) }
+</script>

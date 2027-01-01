@@ -129,5 +129,10 @@ func transcribe(_ url: URL, language: String) async throws -> Edit {
     if let video = try await asset.loadTracks(withMediaType: .video).first {
         length = min(length, try await video.load(.timeRange).end.seconds)
     }
-    return Edit(source: url.path, language: language, duration: length, items: refine(words, env))
+    var items = refine(words, env)
+    // Laughter or applause says more about a moment than "a sound".
+    if let ear = try? Listener.listen(sound) {
+        for i in items.indices where items[i].kind == .sound && items[i].end - items[i].start >= 0.5 { items[i].text = ear.name(items[i].start, items[i].end) ?? "" }
+    }
+    return Edit(source: url.path, language: language, duration: length, items: items)
 }
