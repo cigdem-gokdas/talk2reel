@@ -113,7 +113,9 @@ func check(_ edit: Edit, _ result: URL, folder: URL) async throws -> Bool {
         if let i = kept.firstIndex(where: { $0.end > s.start + 0.02 }) { beside.insert(i) }
         if let i = kept.lastIndex(where: { $0.start < s.end - 0.02 }) { beside.insert(i) }
     }
-    line(rate <= 0.2, String(format: "heard again: %.1f%% of the words differ. Beside cuts %d of %d, elsewhere %d of %d",
+    // In a reel of a few words, five heard another way are already a third. That alone is no damage.
+    let allowed = min(0.5, max(0.2, 6 / Double(max(1, kept.count))))
+    line(rate <= allowed, String(format: "heard again: %.1f%% of the words differ. Beside cuts %d of %d, elsewhere %d of %d",
                               rate * 100, beside.intersection(lost).count, beside.count, lost.subtracting(beside).count, kept.count - beside.count))
     if !wrong.isEmpty { print("      " + wrong.prefix(20).joined(separator: "  ")) }
     return good
