@@ -17,9 +17,9 @@ The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a pa
 
 **Experimental.** Measured on test videos and three conference talks. No iPhone recording has been tried yet.
 
-<img src="docs/talk.webp" width="860" alt="Left: a wide shot of a man speaking at a lectern. Right: four vertical frames made from it. The Bosphorus above him while he names Üsküdar, a card with his job under his chin, a closer view of his face, and a drawn page with two overlapping circles for his two communities">
+<img src="docs/talk.webp" width="860" alt="Left: a wide shot of a man speaking at a lectern. Right: four vertical frames made from it. His name as a caption, the Bosphorus above him while he names Üsküdar, his job in large words beside a blue line, and a closer view of his face">
 
-Left, the recording. Right, four moments of one result: a photo found on the web while he names the place, a card that keeps clear of his face, a zoom, and a graphic that Claude wrote for this sentence. 50 seconds became 22.
+Left, the recording. Right, four moments of one result: captions, a photo found on the web while he names the place, his job in a graphic that Claude wrote for this sentence, and a zoom. The blue is the blue of the emblem beside him. 50 seconds became 22.
 
 ## Run it
 
@@ -92,10 +92,11 @@ Everything hangs on the words, so it moves along when you cut something. A `soun
 | `loudness` | -14 | LUFS |
 | `captions` | true | |
 | `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70 | words at once, size, height on the screen |
-| `captionColor`, `captionActive`, `captionBox` | #FFFFFF, #FFE08A, none | the line, the word being said, a plate behind it |
+| `captionColor`, `captionActive`, `captionBox` | #FFFFFF, from the recording, none | the line, the word being said, a plate behind it |
 | `captionFont`, `captionUpper` | rounded, false | any font on your Mac, capitals |
 | `look` | none | `warm`, `cool`, `vivid`, `soft`, `mono` |
-| `paper`, `ink`, `accent` | #FFF8EC, #2F2A26, #FFD27A | colours of the graphics |
+| `paper`, `ink`, `accent` | from the recording | colours of the graphics |
+| `plate`, `corner` | false, 1 | a plate behind the words of a card, and how round it is |
 
 `bin/talk2reel languages` lists the 54 languages and regions macOS can write down. Turkish is the one that was measured.
 
@@ -110,7 +111,9 @@ bin/talk2reel graphics                             # title, number, list, compar
 
 Searches go to Wikimedia Commons and Openverse and show only public domain, CC0 and CC BY. `render` prints whom your post has to name. Your own pictures and clips work the same way: put the file name into `shots`.
 
-A graphic is an .html page with one function, `draw(t, d)`, so Claude can write a new one for your sentence. It is drawn frame by frame, without network.
+Graphics are code, no image generator: an .html page with one function, `draw(t, d)`, which Claude writes for your sentence and the tool draws frame by frame, without network. The six that come along are for a plain number or list.
+
+So that it looks like you and not like a template, the colours come from something small and vivid in your own recording, words stand on the picture without a box, and a graphic you keep is saved as yours in `~/.talk2reel/graphics` and used again.
 
 ## Your style
 
@@ -172,7 +175,7 @@ It counts and keeps your sentences; there is no trained model behind it. From a 
 | Do the additions work? | 1 January 2027: every transition, place and graphic in a vertical and a wide test video, music 18 LU under the voice |
 
 ```bash
-swift test                                                   # 28 tests
+swift test                                                   # 29 tests
 mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .build/tv/make && swiftc -O tests-video/marks.swift -o .build/tv/marks
 .build/tv/make hdr .build/tv/hdr.mov && python3 tests-video/run.py hdr
 .build/tv/make landscape .build/tv/landscape.mov && python3 tests-video/extras.py vertical
