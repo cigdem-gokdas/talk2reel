@@ -69,6 +69,7 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     let framing = Framing(faces: faces, spans: spans, starts: starts, size: CGSize(width: abs(natural.width), height: abs(natural.height)), step: set.zoom)
     let stage = try await Stage(edit, spans, framing: framing, scale: Double(set.width) / Double(whole.settings.width), folder: folder, desk: desk)
     let lines = set.captions ? captions(edit, spans) : []
+    if !set.captionFont.isEmpty, CaptionArt.named(set.captionFont, 20) == nil { note("There is no font called \"\(set.captionFont)\" on this Mac, the normal one is used.") }
     let art = CaptionArt(set, language: edit.language)
     // On a drawn page the outline of the captions would look dirty: there they stand on a plate.
     var onPage = set

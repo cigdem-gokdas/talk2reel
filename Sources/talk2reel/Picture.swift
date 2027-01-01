@@ -77,6 +77,11 @@ final class CaptionArt {
     private let language: String
     init(_ s: Settings, language: String) { settings = s; self.language = language }
 
+    /// The name of a family means its bold cut, "AvenirNext-Medium" means exactly that one.
+    static func named(_ name: String, _ size: Double) -> NSFont? {
+        NSFontManager.shared.font(withFamily: name, traits: .boldFontMask, weight: 9, size: size) ?? NSFont(name: name, size: size)
+    }
+
     static func colour(_ hex: String) -> NSColor {
         let v = Int(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0xFFFFFF
         return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
@@ -86,7 +91,7 @@ final class CaptionArt {
         let words = settings.captionUpper ? given.map { $0.uppercased(with: Locale(identifier: language)) } : given
         let base = NSFont.systemFont(ofSize: size, weight: .heavy)
         let font = settings.captionFont.isEmpty ? base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
-            : NSFont(name: settings.captionFont, size: size) ?? NSFontManager.shared.font(withFamily: settings.captionFont, traits: .boldFontMask, weight: 9, size: size) ?? base
+            : Self.named(settings.captionFont, size) ?? base
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
         centred.lineBreakMode = .byWordWrapping
