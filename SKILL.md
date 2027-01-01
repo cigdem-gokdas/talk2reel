@@ -1,6 +1,6 @@
 ---
 name: talk2reel
-description: Edits a talking video on the user's Mac in the user's own style, and learns that style from what they say, from videos they finished elsewhere and from their corrections. Cuts silences and mistakes, finds the important moment, follows the face into 9:16, and adds captions, transitions, pictures from the web, animated graphics drawn in code, zooms and free music, each only if the person likes it. No ffmpeg, Whisper or API key. Use when the user gives a recording of someone talking and wants it edited, shortened, captioned or made into a Reel, Short or TikTok, says how their videos should look, or shows an older video of theirs. Also for "videomu kurgula", "videomu editle", "altyazı ekle", "boşlukları kes", "bunu reels yap", "benim tarzımda düzenle".
+description: Edits a talking video on the user's Mac in the user's own style, and learns that style from what they say, from videos they finished elsewhere and from their corrections. Cuts silences and mistakes, finds the important moment, follows the face, and adds captions, transitions, pictures from the web, animated graphics drawn in code, zooms and free music, each only if the person likes it. No ffmpeg, Whisper or API key. Makes upright Reels, Shorts and TikToks as well as long wide videos for YouTube, also both from one recording. Use when the user gives a recording of someone talking and wants it edited, shortened, captioned or made into a Reel, Short, TikTok or YouTube video, says how their videos should look, or shows an older video of theirs. Also for "videomu kurgula", "videomu editle", "altyazı ekle", "boşlukları kes", "bunu reels yap", "youtube videomu kurgula", "yatay video", "uzun videodan reels çıkar", "benim tarzımda düzenle".
 ---
 
 # talk2reel
@@ -42,15 +42,25 @@ On the draft, name for yourself the one thing that looks most like a template, a
 
 When they show an old video, put a page of it from `look` beside a page of your draft and compare: caption shape and place, colours, how often the picture changes, what is never there. Change the draft until both could be from one person, then keep what you found with `say`, with settings where there are some: `say "In their old videos: thin white captions, no highlight" captionFont=AvenirNext-Medium captionActive=#FFFFFF`.
 
+## Upright or wide
+
+`--shape vertical` is for Reels, Shorts and TikTok, `--shape wide` for YouTube, `square` for a feed. Pass it to `transcribe` when they said where the video goes: "YouTube", "yatay", "reels". Otherwise the tool decides and prints why: what is known about them, then wide for a recording that is not upright and longer than 3 minutes, else upright. Say in your answer which one you made. Never make an upright recording wide unless they ask: most of the picture would be lost.
+
+A style has both shapes in it. Captions are learned for each on its own, so "no captions" in their YouTube videos does not take them out of their reels. When they say something about one kind only, keep it that way: `say "YouTube'da altyazı istemem" captions=false --shape wide`.
+
+**Both from one recording.** Edit the wide video first and finish it. Then take the reels out of it:
+
+`version VIDEO.edit.json --from 412 --to 530` writes `VIDEO.1.edit.json`, upright, with only these items; the next one is `VIDEO.2`. Cuts, corrected words and what was added there come along, captions and places fit the new shape. `version VIDEO.edit.json --shape wide` turns a whole edit. Each is an edit of its own: draft it, look at it, check it, `learn` from it.
+
 ## Steps
 
-1. `transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` and prints style and transcript. Use the language that is spoken.
+1. `transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` and prints shape, style and transcript. Use the language that is spoken.
 2. `look VIDEO.edit.json` writes a page of small pictures, one for each sentence. Look at it: what is shown, held up or pointed at must not be covered. `sentences VIDEO.edit.json` tells how each sentence was said.
 3. Find the story before you cut anything. In one line each, for yourself: what is this about, which sentence must nobody miss, what would make a stranger stay in the first three seconds. Then choose what stays.
 4. Write cuts, and what the style and the content ask for, into `VIDEO.edit.json`.
 5. `show VIDEO.edit.json` and read what is left as one text. If it does not read as speech, go back.
 6. `render VIDEO.edit.json --draft`, then `look VIDEO.draft.mp4` and look. Repair what is wrong: a covered face or hand, unreadable text, a picture that has nothing to do with the words, a graphic that leaves before it can be read. Repeat until nothing is. The person does not see drafts, and drafts teach nothing.
-7. `render VIDEO.edit.json`, then `check VIDEO.edit.json VIDEO.reel.mp4`. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
+7. `render VIDEO.edit.json`, then `check` with the edit and the file that `render` named: `VIDEO.reel.mp4`, or `VIDEO.youtube.mp4` when it is wide. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
 8. Tell them: old and new length, what you cut, what you added and why, which choices came from their style, every place you were unsure about, and the names printed by `render` that have to stand in the post. Ask them to watch it with sound.
 
 ## Cutting
@@ -64,7 +74,14 @@ When they show an old video, put a page of it from `look` beside a page of your 
 
 **What is important.** The words decide, the voice helps. Candidates: a claim, a number, a result, a turn ("ama sonra"), an answer to the question the video opened with, and sentences marked `louder` or `slower`. Loud alone is not important. Keep what the important sentence needs to be understood, and cut what only repeats it.
 
-**A short video out of a long one.** Do not cut evenly. Offer two or three moments of 20 to 60 seconds, each with its time, its first sentence and one line on why, and let them choose. Then cut everything else with the reason `moment`. A moment stands on its own, opens strongly, holds one thought and ends where the thought ends. Say when there is none. Never join two distant sentences so that they seem to answer each other.
+**A long video for YouTube.** It is not a long reel. People chose to watch it, so keep the thought whole and the breath in it; `maxPause` 0.5 suits most. Take out what was said twice, what leads nowhere, and every false start.
+- Read the whole transcript first and write its parts in one line each. Then work part by part, with `look VIDEO.edit.json --from 300 --to 600` in seconds for its pictures: one page holds 32, which is too few for a whole long video.
+- The first 20 seconds say what the viewer gets. If the recording begins slowly, cut the slow beginning. Do not move a later sentence to the front, the order of a video stays as it was spoken.
+- Additions are rarer than in a reel: where a new part begins, where something is named that must be seen, where a number counts. Minutes with only the speaker are fine.
+- `chapters`: `[{"before": 8, "title": "Neden başladım"}]`, one for each part, named after what is said there. `render` prints them with their times for the description. YouTube wants at least three, the first at the first word, none under 10 s.
+- Run `render` and `check` in the background and tell them it takes a while: about a third of the length of the video on an M3.
+
+**Reels out of a long one.** Do not cut evenly. Offer two or three moments of 20 to 60 seconds, each with its time, its first sentence and one line on why, and let them choose. Then make each with `version`, and trim inside it harder than in the long video. A moment stands on its own, opens strongly, holds one thought and ends where the thought ends. Say when there is none. Never join two distant sentences so that they seem to answer each other.
 
 ## Adding
 
@@ -73,7 +90,7 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 ```json
 "shots": [
   {"from": 14, "to": 18, "file": "me.assets/uskudar.jpg", "place": "split", "motion": "in"},
-  {"from": 24, "to": 29, "file": "number", "place": "card", "enter": "pop", "data": {"value": "3,5", "after": " kg", "label": "çamur"}},
+  {"from": 24, "to": 29, "file": "number", "place": "card", "enter": "pop", "at": "bottom", "data": {"value": "3,5", "after": " kg", "label": "çamur"}},
   {"from": 40, "to": 47, "file": "oven.html", "place": "over"}
 ],
 "transitions": [{"before": 35, "kind": "whip", "sound": "whoosh"}],
@@ -81,7 +98,7 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 "music": [{"file": "me.assets/intro.mp3", "under": 18}]
 ```
 
-- **shots**: `file` is a picture (also .svg), a clip (.mov, .mp4, silent), a graphic that comes along, or an .html page of your own. `place`: `full` covers everything, `split` shares the picture with the speaker, `card` and `over` find the room beside the head by themselves. `enter`: `fade`, `cut`, `pop`, `slide`. `motion` for pictures: `in`, `out`, `left`, `right`, `none`. `seconds` if it should not end with the words, `start` for where a clip begins. Leave it at least 1.5 s, and as long as it takes to read twice.
+- **shots**: `file` is a picture (also .svg), a clip (.mov, .mp4, silent), a graphic that comes along, or an .html page of your own. `place`: `full` covers everything, `split` shares the picture with the speaker, `card` and `over` find the room beside the head by themselves. `at` puts a card at the `top`, `middle` or `bottom` of that room: choose where the background is calm, never over a logo or writing on the wall. `enter`: `fade`, `cut`, `pop`, `slide`. `motion` for pictures: `in`, `out`, `left`, `right`, `none`. `seconds` if it should not end with the words, `start` for where a clip begins. Leave it at least 1.5 s, and as long as it takes to read twice.
 - **transitions** belong to a cut just before the item `before`. Around the cut: `whip`, `zoom`, `blur`, `flash`, `dip`. After it: `fade`, `push`, `wipe`, `circle`. They mark a change of subject, place or time. Inside one thought a plain cut is better.
 - **zooms**: for the sentence nobody may miss. Two or three in a minute are many.
 - **music** lies under the voice, rises by itself where nobody talks, loops and fades. `under` 14 is present, 18 is calm, 24 is hardly there. With `from` and `to` a piece covers a part only. Match the mood of what is said; none under something sad or serious unless asked.
@@ -96,13 +113,13 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 
 | Name | Default | Meaning |
 |---|---|---|
-| `width`, `height`, `fps` | 1080, 1920, 30 | 1080 × 1080 for a square, 1920 × 1080 for YouTube |
+| `width`, `height`, `fps` | 1080, 1920, 30 | set by `--shape`; wide is 1920 × 1080 |
 | `maxPause` | 0.35 | longer silences shrink to this many seconds; 0.2 is fast, 0.6 is calm |
 | `zoom` | 1.06 | size change at each cut; 1 turns it off |
 | `look` | none | colours of the recording: warm, cool, vivid, soft, mono |
 | `loudness` | -14 | LUFS |
 | `captions` | true | false: no captions at all |
-| `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70 | most words at once, size at 1080 wide, height (0 top, 1 bottom) |
+| `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70; wide 8, 54, 0.89 | most words at once, size where the short side is 1080, height (0 top, 1 bottom) |
 | `captionColor`, `captionActive`, `captionBox` | #FFFFFF, from the recording, empty | the line, the word being said, a plate behind it |
 | `captionFont`, `captionUpper` | empty, false | a font on this Mac; capitals |
 | `paper`, `ink`, `accent` | from the recording | colours of the graphics |
