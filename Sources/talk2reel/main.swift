@@ -6,12 +6,14 @@ let help = """
 talk2reel - edits a talking video on this Mac, in the person's own style
 
 See and hear
-  talk2reel transcribe <video> [--language tr-TR] [--out video.edit.json]
+  talk2reel transcribe <video> [--language tr-TR] [--shape vertical|wide|square] [--out video.edit.json]
   talk2reel show <video.edit.json>       every word with its number, x = cut
   talk2reel sentences <video.edit.json>  how each sentence was said: louder, slower, faster
   talk2reel look <video.edit.json | video> [--from 0] [--to 60] [--out page.jpg]   small pictures on one page
 Make
   talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft]
+  talk2reel version <video.edit.json> [--shape vertical|wide|square] [--from id] [--to id] [--out name.edit.json]
+                                         another video from the same recording: a moment of it, another shape, or both
   talk2reel check <video.edit.json> <result.mp4>
   talk2reel graphics                     the graphics that come along, with their words
   talk2reel find picture|music <words>   free to use in a video, from Wikimedia Commons and Openverse
@@ -19,7 +21,7 @@ Make
 Style
   talk2reel style                        what it knows about the person
   talk2reel study <finished video> [--language tr-TR]      learn from a video they edited elsewhere
-  talk2reel say "<what they said>" [setting=value ...]     a rule for all videos
+  talk2reel say "<what they said>" [setting=value ...] [--shape wide]     a rule for all videos, or for one shape
   talk2reel learn <video.edit.json>      what they changed since the first render
   talk2reel forget <number of the rule | name of the video | all>
   talk2reel skill [--out folder]         writes the style as a skill of their own
@@ -39,6 +41,11 @@ func save(_ value: some Encodable, _ url: URL) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     try encoder.encode(value).write(to: url, options: .atomic)
+}
+/// me.edit.json -> me
+func stem(_ path: String) -> String {
+    let n = URL(fileURLWithPath: path).lastPathComponent
+    return n.hasSuffix(".edit.json") ? String(n.dropLast(10)) : (n as NSString).deletingPathExtension
 }
 /// me.edit.json -> me.proposal.json
 func proposal(of path: String) -> URL {
@@ -91,7 +98,7 @@ func check(_ edit: Edit, _ result: URL, folder: URL) async throws -> Bool {
     line(abs(level - edit.settings.loudness) <= 1.5, String(format: "loudness %.1f LUFS, asked %.1f", level, edit.settings.loudness))
     line(sound.peak <= -0.5, String(format: "highest peak %.1f dBFS", sound.peak))
     let art = CaptionArt(edit.settings, language: edit.language)
-    let small = captions(edit, spans).filter { art.fit($0.words.map(\.text)).size < 0.6 * edit.settings.captionSize * Double(edit.settings.width) / 1080 }
+    let small = captions(edit, spans).filter { art.fit($0.words.map(\.text)).size < 0.6 * edit.settings.captionSize * edit.settings.unit }
     line(small.isEmpty, "\(small.count) captions too long for the picture")
     for c in credits(edit, folder) { print("name   \(c)") }
     // Listen to the result again: the recogniser should hear what the edit kept.
@@ -157,6 +164,10 @@ func path(_ i: Int) throws -> String {
     return words[i]
 }
 do {
+    let form = try option("--shape").map { n in
+        guard let s = Shape(rawValue: n) else { throw Failure("\"\(n)\" is not one of " + Shape.allCases.map(\.rawValue).joined(separator: ", ")) }
+        return s
+    }
     let language = option("--language") ?? "tr-TR", out = option("--out"), begin = option("--from").flatMap(Double.init), stop = option("--to").flatMap(Double.init)
     func folder(_ p: String) -> URL { URL(fileURLWithPath: p).standardizedFileURL.deletingLastPathComponent() }
     func video(_ i: Int) throws -> URL {
@@ -172,17 +183,21 @@ do {
         if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
         let style = try loadStyle()
         var edit = try await transcribe(url, language: language)
-        style.apply(to: &edit)
+        var size = CGSize(width: 1080, height: 1920)
+        if let v = try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first { size = try await v.load(.naturalSize).applying(v.load(.preferredTransform)) }
+        let chosen = form.map { ($0, "asked for") } ?? style.shape(width: abs(size.width), height: abs(size.height), seconds: edit.duration)
+        style.apply(to: &edit, chosen.0)
         if let p = await palette(AVURLAsset(url: url)) { style.colour(&edit.settings, from: p) }
         var saved = edit
         // Beside the recording its name is enough, so the file does not tell where your folders are.
         if URL(fileURLWithPath: target).deletingLastPathComponent().standardizedFileURL == url.deletingLastPathComponent() { saved.source = url.lastPathComponent }
         try save(saved, URL(fileURLWithPath: target))
-        note("Wrote \(target)"); print("STYLE OF THE PERSON\n" + told(style) + "\n\nTRANSCRIPT"); show(edit)
+        note("Wrote \(target)"); print("SHAPE \(chosen.0.rawValue), because \(chosen.1)\n\nSTYLE OF THE PERSON\n" + told(style) + "\n\nTRANSCRIPT"); show(edit)
     case "show": show(try load(try path(1)))
     case "render":
         let p = try path(1), edit = try load(p)
-        let name = URL(fileURLWithPath: edit.source).deletingPathExtension().path + (draft ? ".draft.mp4" : ".reel.mp4")
+        // Beside the recording, called like the edit: several videos can come out of one recording.
+        let name = folder(edit.source).appendingPathComponent(stem(p)).path + (draft ? ".draft.mp4" : edit.settings.shape == .wide ? ".youtube.mp4" : ".reel.mp4")
         try await render(edit, to: URL(fileURLWithPath: out ?? name), replace: out == nil, folder: folder(p), draft: draft)
         for c in credits(edit, folder(p)) { print("Name in the post: \(c)") }
         // The first full render is what the person sees first. What changes afterwards is what can be learned.
@@ -191,7 +206,7 @@ do {
         let p = try path(1), first = proposal(of: p)
         guard FileManager.default.fileExists(atPath: first.path) else { throw Failure("there is no \(first.lastPathComponent): it is written by the first render") }
         var style = try loadStyle()
-        do { style.learn(try Lesson(proposal: try load(first.path), final: try load(p))) }
+        do { style.learn(try Lesson(proposal: try load(first.path), final: try load(p), name: stem(p))) }
         catch is Lesson.NotTheSame { throw Failure("\(first.lastPathComponent) belongs to another transcript of this video") }
         try lasting(style)
         // Pages that were written for this person and stayed in the video become theirs, for the next one.
@@ -206,13 +221,30 @@ do {
             note("Kept as one of their own graphics: \(page.deletingPathExtension().lastPathComponent)")
         }
         print(style.summary())
+    case "version":
+        let p = try path(1), edit = try load(p), style = try loadStyle(), part = begin != nil || stop != nil
+        let ids = edit.items.map(\.id), a = begin.map(Int.init), b = stop.map(Int.init)
+        for x in [a, b].compactMap({ $0 }) where !ids.contains(x) { throw Failure("there is no item \(x), --from and --to are numbers from the transcript") }
+        if let a, let b, a > b { throw Failure("--from \(a) lies behind --to \(b)") }
+        // A moment out of a video for YouTube is a reel, if nothing else is said.
+        let to = form ?? (part ? .vertical : edit.settings.shape == .wide ? .vertical : .wide)
+        let base = String(p.dropLast(p.hasSuffix(".edit.json") ? 10 : 5)), files = FileManager.default
+        var target = out ?? base + ".\(to.rawValue).edit.json"
+        if out == nil, part { target = (1...999).lazy.map { base + ".\($0).edit.json" }.first { !files.fileExists(atPath: $0) }! }
+        if files.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
+        var new = edit.version(to, from: a, to: b, style: style)
+        let bad = new.problems()
+        if !bad.isEmpty { throw Failure("this does not make a video:\n- " + bad.joined(separator: "\n- ")) }
+        if folder(target) == folder(edit.source) { new.source = URL(fileURLWithPath: edit.source).lastPathComponent }
+        try save(new, URL(fileURLWithPath: target))
+        print("Wrote \(target), \(to.rawValue)")
     case "say":
         var style = try loadStyle(), set: [String: String] = [:]
         for w in words.dropFirst(2) {
             guard let i = w.firstIndex(of: "=") else { throw Failure("\"\(w)\" must look like setting=value. Put the sentence in quotes") }
             set[String(w[..<i])] = String(w[w.index(after: i)...])
         }
-        try style.learn(Rule(try path(1), set: set)); try lasting(style)
+        try style.learn(Rule(try path(1), set: set, shape: form)); try lasting(style)
         print(style.summary())
     case "study":
         let e = try await study(try video(1), language: language)

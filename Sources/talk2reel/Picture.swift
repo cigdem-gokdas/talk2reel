@@ -74,8 +74,9 @@ struct Framing: @unchecked Sendable {
 final class CaptionArt {
     let settings: Settings
     private var ready: [String: CIImage] = [:]
-    private let language: String
-    init(_ s: Settings, language: String) { settings = s; self.language = language }
+    private let language: String, share: Double
+    /// `share` is the part of the width that a line may take.
+    init(_ s: Settings, language: String, share: Double = 0.84) { settings = s; self.language = language; self.share = share }
 
     /// The name of a family means its bold cut, "AvenirNext-Medium" means exactly that one.
     static func named(_ name: String, _ size: Double) -> NSFont? {
@@ -109,8 +110,8 @@ final class CaptionArt {
 
     /// Size that fits two lines inside the safe area.
     func fit(_ words: [String]) -> (size: Double, box: CGSize) {
-        let room = Double(settings.width) * 0.84
-        var size = settings.captionSize * Double(settings.width) / 1080
+        let room = Double(settings.width) * share
+        var size = settings.captionSize * settings.unit
         while true {
             let t = text(words, active: -1, size: size, outline: false)
             let longest = words.map { text([$0], active: -1, size: size, outline: false).size().width }.max() ?? 0
@@ -143,6 +144,8 @@ final class CaptionArt {
         }
         NSGraphicsContext.restoreGraphicsState()
         let image = CIImage(cgImage: ctx.makeImage()!)
+        // A long video has thousands of these, and each is needed for a moment only.
+        if ready.count > 24 { ready.removeAll() }
         ready[key] = image
         return image
     }

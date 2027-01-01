@@ -15,18 +15,22 @@ public struct Lesson: Codable, Equatable, Sendable {
     public var made: [String: [Int]] = [:]
     public var minutes = 0.0
     public var date = Date.distantPast
+    /// Settings the person gave another value than they were shown.
+    public var changed: [String] = []
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Name.self)
         id = try c.decode(String.self, forKey: Name("id")); settings = try c.get("settings", Settings()); reasons = try c.get("reasons", [:])
         restored = try c.get("restored", []); removed = try c.get("removed", []); spellings = try c.get("spellings", [:])
-        made = try c.get("made", [:]); minutes = try c.get("minutes", 0); date = try c.get("date", .distantPast)
+        made = try c.get("made", [:]); minutes = try c.get("minutes", 0); date = try c.get("date", .distantPast); changed = try c.get("changed", [])
     }
 
-    public init(proposal: Edit, final: Edit, date: Date = Date()) throws {
+    /// `name` tells apart several videos made out of one recording.
+    public init(proposal: Edit, final: Edit, name: String? = nil, date: Date = Date()) throws {
         guard proposal.items == final.items else { throw NotTheSame() }
-        id = "\(URL(fileURLWithPath: final.source).lastPathComponent)-\(final.items.count)-\(String(format: "%.2f", final.duration))"
+        id = "\(name ?? URL(fileURLWithPath: final.source).lastPathComponent)-\(final.items.count)-\(String(format: "%.2f", final.duration))"
         settings = final.settings; self.date = date
+        changed = Settings.fields.filter { $0.get(proposal.settings) != $0.get(final.settings) }.map(\.name)
         let words = final.items.filter { !final.isCut($0) }
         minutes = words.reduce(0) { $0 + $1.end - $1.start } / 60
         let first = proposal.made(), last = final.made()
@@ -64,7 +68,9 @@ public struct Rule: Codable, Equatable, Sendable {
     public var text: String
     public var set: [String: String]
     public var date: Date
-    public init(_ text: String, set: [String: String] = [:], date: Date = Date()) { self.text = text; self.set = set; self.date = date }
+    /// Only for videos of this shape. Nil: for all.
+    public var shape: Shape?
+    public init(_ text: String, set: [String: String] = [:], shape: Shape? = nil, date: Date = Date()) { self.text = text; self.set = set; self.shape = shape; self.date = date }
 }
 
 /// A finished video of theirs: what could be measured in it.
@@ -116,26 +122,28 @@ public struct Style: Codable, Equatable, Sendable {
     public struct Wrong: Error, CustomStringConvertible { public let description: String; init(_ d: String) { description = d } }
 
     /// Settings a new video starts with, and where each one comes from.
-    public func decided() -> [(name: String, value: String, from: String)] {
+    public func decided(_ shape: Shape = .vertical) -> [(name: String, value: String, from: String)] {
         var out: [(String, String, String)] = []
-        let plain = Settings()
-        for f in Settings.fields {
+        let plain = Settings(shape)
+        let said = rules.filter { $0.counts(for: shape) }, alike = examples.filter { $0.shape == shape }
+        for f in Settings.fields where !["width", "height"].contains(f.name) {
+            let own = Settings.ofShape.contains(f.name)
             var value = f.get(plain), from = "", since = Date.distantPast
             // Said beats shown. Within each, the latest counts.
-            if let r = rules.last(where: { $0.set[f.name] != nil }) { value = r.set[f.name]!; from = "said"; since = r.date }
-            else if let e = examples.last(where: { $0.set[f.name] != nil }) { value = e.set[f.name]!; from = "like \(e.name)"; since = e.date }
-            // The size and frame rate belong to the platform: one is never a habit.
-            if !["width", "height", "fps"].contains(f.name) {
-                let later = lessons.filter { $0.date >= since }.map { f.get($0.settings) }
+            if let r = said.last(where: { $0.set[f.name] != nil }) { value = r.set[f.name]!; from = "said"; since = r.date }
+            else if let e = (alike.last { $0.set[f.name] != nil } ?? (own ? nil : examples.last { $0.set[f.name] != nil })) { value = e.set[f.name]!; from = "like \(e.name)"; since = e.date }
+            // The frame rate belongs to the camera, it is never a habit.
+            if f.name != "fps" {
+                let later = lessons.filter { $0.date >= since && (!own || $0.settings.shape == shape) && (!Settings.fromRecording.contains(f.name) || $0.changed.contains(f.name)) }.map { f.get($0.settings) }
                 for (a, b) in zip(later, later.dropFirst()) where a == b && a != value { value = b; from = "habit" }
             }
             if !from.isEmpty && (from != "habit" || value != f.get(plain)) { out.append((f.name, value, from)) }
         }
         return out
     }
-    public func start() -> Settings {
-        var s = Settings()
-        for d in decided() { s.set(d.name, d.value) }
+    public func start(_ shape: Shape = .vertical) -> Settings {
+        var s = Settings(shape)
+        for d in decided(shape) { s.set(d.name, d.value) }
         return s
     }
 
@@ -179,8 +187,8 @@ public struct Style: Codable, Equatable, Sendable {
     }
 
     /// Gives a new edit its start.
-    public func apply(to edit: inout Edit) {
-        edit.settings = start()
+    public func apply(to edit: inout Edit, _ shape: Shape = .vertical) {
+        edit.settings = start(shape)
         let known = spellings()
         for i in edit.items where i.kind == .word {
             if let right = known[plain(i.text)] {
@@ -194,9 +202,11 @@ public struct Style: Codable, Equatable, Sendable {
         if isEmpty { return "Nothing learned yet. Make the first video with the defaults and what the person said; do not question them first." }
         func count(_ n: Int, _ w: String) -> String { "\(n) \(w)\(n == 1 ? "" : "s")" }
         var out = ["Learned from \(count(rules.count, "thing")) they said, \(count(examples.count, "finished video")) they showed and \(count(lessons.count, "video")) they corrected."]
-        if !rules.isEmpty { out.append("\nThey said (these win over everything):\n" + rules.enumerated().map { "  \($0.offset + 1). \($0.element.text)" }.joined(separator: "\n")) }
-        let d = decided()
-        out.append("\nSettings a new video starts with: " + (d.isEmpty ? "the defaults" : d.map { "\($0.name) \($0.value.isEmpty ? "none" : $0.value) (\($0.from))" }.joined(separator: ", ")))
+        if !rules.isEmpty { out.append("\nThey said (these win over everything):\n" + rules.enumerated().map { "  \($0.offset + 1). \($0.element.text)\($0.element.shape.map { " (only \($0.rawValue) videos)" } ?? "")" }.joined(separator: "\n")) }
+        if let s = shape { out.append("\nTheir videos are \(s.rawValue).") }
+        func list(_ s: Shape) -> String { let d = decided(s); return d.isEmpty ? "the defaults" : d.map { "\($0.name) \($0.value.isEmpty ? "none" : $0.value) (\($0.from))" }.joined(separator: ", ") }
+        let (tall, wide) = (list(.vertical), list(.wide))
+        if tall == wide { out.append("\nSettings a new video starts with: " + tall) } else { out.append("\nSettings a new vertical video starts with: \(tall)\nSettings a new wide video starts with: \(wide)") }
         for e in examples { out.append("\nTheir video \(e.name):\n" + e.facts.map { "  - \($0)" }.joined(separator: "\n")) }
         let t = taste()
         if !t.isEmpty {

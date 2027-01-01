@@ -84,9 +84,9 @@ func study(_ url: URL, language: String) async throws -> Example {
     let (natural, turn, length) = (try await track.load(.naturalSize), try await track.load(.preferredTransform), try await asset.load(.duration).seconds)
     let size = natural.applying(turn), W = abs(size.width), H = abs(size.height)
     var set: [String: String] = [:], facts: [String] = []
-    let shape = W > H * 1.2 ? (1920, 1080, "wide") : H > W * 1.2 ? (1080, 1920, "vertical") : (1080, 1080, "square")
-    set["width"] = String(shape.0); set["height"] = String(shape.1)
-    facts.append(String(format: "%@, %.0f s long", shape.2, length))
+    let shape = Shape(W, H)
+    set["width"] = String(shape.size.width); set["height"] = String(shape.size.height)
+    facts.append(String(format: "%@, %.0f s long", shape.rawValue, length))
 
     // Cuts: a frame that differs far more from the one before than its neighbours do.
     let reader = try AVAssetReader(asset: asset)
@@ -140,7 +140,7 @@ func study(_ url: URL, language: String) async throws -> Example {
         let y = middle(all.map { l in l.map { 1 - $0.box.midY }.reduce(0, +) / Double(l.count) }), words = middle(all.map { $0.reduce(0) { $0 + $1.text.split(separator: " ").count } })
         let upper = all.filter { l in let s = l.map(\.text).joined(); return s.count > 2 && s == s.uppercased(with: Locale(identifier: language)) }.count
         // The box that is found around a line is about 1.09 times the font size, measured on captions of a known size.
-        let high = middle(all.flatMap { $0.map(\.box.height) }) * H / W * 1080
+        let high = middle(all.flatMap { $0.map(\.box.height) }) * H / min(W, H) * 1080
         set["captions"] = "true"; set["captionY"] = String(format: "%.2f", y); set["captionWords"] = String(min(12, max(1, words)))
         set["captionSize"] = String(format: "%.0f", min(160, max(30, high / 1.09))); set["captionUpper"] = String(2 * upper > all.count)
         facts.append(String(format: "captions at %.0f%% of the height, about %d words at once%@", y * 100, words, 2 * upper > all.count ? ", in capitals" : ""))

@@ -9,9 +9,9 @@ const plate = place === 'card' || place === 'over', round = `calc(${corner} * va
 const [fx, fy, fw, fh] = place === 'over' ? free : [0, 0, innerWidth, innerHeight], full = place === 'full';
 document.head.insertAdjacentHTML('beforeend', `<style>
   * { box-sizing: border-box; margin: 0 }
-  html { --u: ${Math.min(fw, fh * 1.9) / 100 * (full ? 1.25 : 1)}px }
+  html { --u: ${Math.min(fw, fh * 1.9) / 100 * (wide ? (plate ? 1.15 : 1) : full ? 1.25 : 1)}px }
   body { height: 100vh; overflow: hidden; color: var(--ink); font: 800 calc(7 * var(--u))/1.15 var(--font); ${plate ? '' : 'background: var(--paper);'} }
-  #room { position: absolute; left: ${fx}px; top: ${fy}px; width: ${fw}px; height: ${full ? fh * .86 : fh}px; display: flex; justify-content: center; align-items: center }
+  #room { position: absolute; left: ${fx}px; top: ${fy}px; width: ${fw}px; height: ${full ? fh * (wide ? .84 : .86) : fh}px; display: flex; justify-content: center; align-items: ${window.at === 'top' ? 'flex-start' : window.at === 'bottom' ? 'flex-end' : 'center'} }
   #stage { width: ${plate ? '100%' : '84%'}; ${plate && !bare ? `background: var(--paper); border-radius: ${round}; padding: calc(4.5 * var(--u)) calc(5 * var(--u));` : plate ? 'color: #fff; text-shadow: 0 0 .5em rgb(0 0 0 / .55), 0 .04em .12em rgb(0 0 0 / .6);' : ''} }
   .small { font-size: calc(5.8 * var(--u)); font-weight: 650 }
 </style>`);
@@ -19,5 +19,5 @@ document.body.insertAdjacentHTML('beforeend', '<div id="room"><div id="stage"></
 // Long text gets smaller until it fits.
 function fit() {
   const root = document.documentElement; let u = parseFloat(getComputedStyle(root).getPropertyValue('--u'));
-  for (let i = 0; i < 24 && (stage.offsetHeight > fh || stage.scrollWidth > stage.clientWidth + 1); i++) root.style.setProperty('--u', (u *= .94) + 'px');
+  for (let i = 0; i < 24 && (stage.offsetHeight > (full ? fh * .78 : fh) || stage.scrollWidth > stage.clientWidth + 1); i++) root.style.setProperty('--u', (u *= .94) + 'px');
 }

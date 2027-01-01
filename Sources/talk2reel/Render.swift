@@ -25,8 +25,10 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     try mayWrite()
     let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw Failure("this file has no picture") }
-    let sound = try await readSound(asset)
-    let spans = keepSpans(edit, sound.envelope())
+    // One copy only: an hour of sound is more than a gigabyte.
+    var mix = try await readSound(asset)
+    let sound = mix.envelope()
+    let spans = keepSpans(edit, sound)
     let broken = brokenWords(edit, spans)
     if !broken.isEmpty { throw Failure("these words would be cut in half: " + broken.map { "\($0.id) \($0.text)" }.joined(separator: ", ")) }
     if let last = edit.items.last(where: { $0.kind == .word && !edit.isCut($0) }), last.end > edit.duration + 0.02 {
@@ -75,6 +77,8 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     var onPage = set
     if set.captionBox.isEmpty { onPage.captionBox = set.ink; onPage.captionColor = set.paper; onPage.captionActive = set.accent }
     let pageArt = CaptionArt(onPage, language: edit.language)
+    // Beside a picture that took half of a wide screen, the line stays with the speaker.
+    let halfArt = CaptionArt(set, language: edit.language, share: 0.42)
     let W = Double(set.width), H = Double(set.height)
 
     let look = try await AVMutableVideoComposition.videoComposition(with: film) { request in
@@ -86,11 +90,12 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
         image = stage.draw(image, at: t)
         if let line = lines.last(where: { $0.start <= t + 1e-6 }), t < line.end {
             let active = line.words.lastIndex { $0.start <= t + 1e-6 } ?? 0
-            let caption = (stage.page(t) ? pageArt : art).image(line.words.map(\.text), active: active)
+            let split = stage.split(t) > 0.5, beside = split && W > H
+            let caption = (stage.page(t) ? pageArt : beside ? halfArt : art).image(line.words.map(\.text), active: active)
             // In a split the line sits on the border, where it covers neither face nor picture.
-            let down = H > W && stage.split(t) > 0.5 ? 0.5 : set.captionY
-            let cy = min(max(H * (1 - down) - caption.extent.height / 2, 0), H - caption.extent.height)
-            image = caption.transformed(by: .init(translationX: ((W - caption.extent.width) / 2).rounded(), y: cy.rounded())).composited(over: image)
+            let down = H > W && split ? 0.5 : set.captionY
+            let cy = min(max(H * (1 - down) - caption.extent.height / 2, beside ? 0.03 * H : 0), H - caption.extent.height)
+            image = caption.transformed(by: .init(translationX: (W * (beside ? 0.75 : 0.5) - caption.extent.width / 2).rounded(), y: cy.rounded())).composited(over: image)
         }
         request.finish(with: image.cropped(to: CGRect(x: 0, y: 0, width: W, height: H)), context: nil)
     }
@@ -103,27 +108,30 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     look.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
 
     // Sound: the same spans, cut on the sample, 6 ms fade on each side.
-    var mix = Sound([])
-    let step = Sound.rate / fps, fade = 288
-    mix.samples.reserveCapacity(2 * total * step)
+    let fade = 288, there = mix.samples.count
+    // The kept parts move forward inside the same memory. What is written never lies behind what is still to be read.
+    var to = 0
     for s in spans {
         let a = Int((s.start * Double(fps)).rounded()) * Sound.rate / fps, b = Int((s.end * Double(fps)).rounded()) * Sound.rate / fps
         let n = b - a
         for k in 0..<n {
             let edge = min(1, Float(min(k, n - 1 - k)) / Float(fade))
-            for c in 0..<2 { let p = 2 * (a + k) + c; mix.samples.append(p < sound.samples.count ? sound.samples[p] * edge : 0) }
+            for c in 0..<2 {
+                let p = 2 * (a + k) + c, v = p < there ? mix.samples[p] * edge : 0
+                if to < there { mix.samples[to] = v } else { mix.samples.append(v) }
+                to += 1
+            }
         }
     }
+    mix.samples.removeLast(mix.samples.count - to)
     mix.normalise(to: set.loudness)
     let talk = edit.items.filter { $0.kind == .word && !edit.isCut($0) }.compactMap { edit.window($0.id, $0.id, spans) }
     let end = Double(total) / Double(fps)
-    let voiceAlone = mix
+    let voiceAlone = pieces.isEmpty ? nil : mix.loudness()   // music is measured against the voice, not against other music
     for p in pieces {
         let tune = try await readSound(AVURLAsset(url: p.file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
         let w = p.music.from.flatMap { a in p.music.to.flatMap { edit.window(a, $0, spans) } } ?? Span(0, end)
-        var layer = voiceAlone   // measured against the voice, not against the music before it
-        layer.add(tune, p.music, in: w, speech: talk)
-        for i in mix.samples.indices { mix.samples[i] += layer.samples[i] - voiceAlone.samples[i] }
+        mix.add(tune, p.music, in: w, speech: talk, voice: voiceAlone)
     }
     for e in stage.effects { mix.add(effect: e.name, at: e.time) }
     if !pieces.isEmpty || !stage.effects.isEmpty { mix.normalise(to: set.loudness) }
@@ -167,6 +175,10 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     try mayWrite()
     try? files.removeItem(at: out)
     try files.moveItem(at: half, to: out)
+    if !edit.chapters.isEmpty {
+        print("Chapters for the description:\n" + edit.chapterList(spans).joined(separator: "\n"))
+        for p in edit.chapterProblems(spans) { note("YouTube will show no chapters: \(p).") }
+    }
     note(String(format: "%@  %.1f s, was %.1f s, %d cuts", out.path, Double(total) / Double(fps), edit.duration, max(0, spans.count - 1)))
 }
 

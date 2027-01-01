@@ -33,6 +33,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var loudness = -14.0
     public var captions = true
     public var captionWords = 4
+    /// For a picture whose short side is 1080.
     public var captionSize = 82.0
     /// Height of the caption, 0 is the top edge and 1 the bottom.
     public var captionY = 0.70
@@ -136,6 +137,7 @@ public struct Edit: Codable, Sendable {
     public var transitions: [Transition] = []
     public var zooms: [Zoom] = []
     public var music: [Music] = []
+    public var chapters: [Chapter] = []
     public var settings = Settings()
 
     public init(source: String, language: String, duration: Double, items: [Item]) {
@@ -143,11 +145,11 @@ public struct Edit: Codable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
-        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "fixes", "shots", "transitions", "zooms", "music", "settings"])
+        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "fixes", "shots", "transitions", "zooms", "music", "chapters", "settings"])
         source = try c.decode(String.self, forKey: Name("source")); language = try c.decode(String.self, forKey: Name("language"))
         duration = try c.decode(Double.self, forKey: Name("duration")); items = try c.decode([Item].self, forKey: Name("items"))
         cuts = try c.get("cuts", []); fixes = try c.get("fixes", [:])
-        shots = try c.get("shots", []); transitions = try c.get("transitions", []); zooms = try c.get("zooms", []); music = try c.get("music", [])
+        shots = try c.get("shots", []); transitions = try c.get("transitions", []); zooms = try c.get("zooms", []); music = try c.get("music", []); chapters = try c.get("chapters", [])
         settings = try c.get("settings", Settings())
     }
 

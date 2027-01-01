@@ -8,6 +8,8 @@ public struct Shot: Codable, Equatable, Sendable {
     public var file: String
     /// full: over everything. split: shares the picture with the speaker. card: a small plate above the speaker. over: see-through, over the speaker.
     public var place = "full"
+    /// Where a card stands in the free room beside the head: top, middle, bottom
+    public var at = "middle"
     /// cut, fade, pop, slide
     public var enter = "fade"
     /// Slow movement of a still picture: in, out, left, right, none
@@ -22,9 +24,9 @@ public struct Shot: Codable, Equatable, Sendable {
 
     public init(from: Int, to: Int, file: String, place: String = "full") { self.from = from; self.to = to; self.file = file; self.place = place }
     public init(from decoder: Decoder) throws {
-        let c = try decoder.only(["from", "to", "file", "place", "enter", "motion", "seconds", "start", "sound", "data"])
+        let c = try decoder.only(["from", "to", "file", "place", "at", "enter", "motion", "seconds", "start", "sound", "data"])
         from = try c.decode(Int.self, forKey: Name("from")); to = try c.get("to", from); file = try c.decode(String.self, forKey: Name("file"))
-        place = try c.get("place", place); enter = try c.get("enter", enter); motion = try c.get("motion", motion)
+        place = try c.get("place", place); at = try c.get("at", at); enter = try c.get("enter", enter); motion = try c.get("motion", motion)
         seconds = try c.get("seconds", 0); start = try c.get("start", 0); sound = try c.get("sound", ""); data = try c.get("data", [:])
     }
     public enum Kind: String, Sendable { case picture, clip, graphic }
@@ -33,7 +35,7 @@ public struct Shot: Codable, Equatable, Sendable {
         if end.isEmpty || end == "html" { return .graphic }
         return ["mov", "mp4", "m4v"].contains(end) ? .clip : .picture
     }
-    public static let places = ["full", "split", "card", "over"], enters = ["cut", "fade", "pop", "slide"], motions = ["in", "out", "left", "right", "none"]
+    public static let places = ["full", "split", "card", "over"], heights = ["top", "middle", "bottom"], enters = ["cut", "fade", "pop", "slide"], motions = ["in", "out", "left", "right", "none"]
 }
 
 /// What the cut just before the item `before` looks like.
@@ -128,7 +130,7 @@ extension Edit {
         }
         func one(_ name: String, _ value: String, _ of: [String]) { if !of.contains(value) { out.append("\(name) \"\(value)\" is not one of " + of.joined(separator: ", ")) } }
         for s in shots {
-            range("shot", s.from, s.to); one("place", s.place, Shot.places); one("enter", s.enter, Shot.enters); one("motion", s.motion, Shot.motions)
+            range("shot", s.from, s.to); one("place", s.place, Shot.places); one("at", s.at, Shot.heights); one("enter", s.enter, Shot.enters); one("motion", s.motion, Shot.motions)
             if !s.sound.isEmpty { one("sound", s.sound, soundNames) }
             if s.file.contains("://") { out.append("shot \(s.from)-\(s.to): fetch the picture first with talk2reel get, a link cannot be shown") }
         }
@@ -138,6 +140,7 @@ extension Edit {
             if !ids.contains(t.before) { out.append("transition before \(t.before) names an item that does not exist") }
             if !(0.1...1.5).contains(t.seconds) { out.append("transition before \(t.before): seconds must be between 0.1 and 1.5") }
         }
+        for c in chapters where !ids.contains(c.before) { out.append("chapter \"\(c.title)\" names an item that does not exist") }
         for z in zooms { range("zoom", z.from, z.to); if !(1...2.5).contains(z.scale) { out.append("zoom \(z.from)-\(z.to): scale must be between 1 and 2.5") } }
         for m in music { if let a = m.from, let b = m.to { range("music", a, b) } else if (m.from == nil) != (m.to == nil) { out.append("music needs both from and to, or neither") } }
         return out

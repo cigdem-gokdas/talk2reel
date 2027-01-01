@@ -18,7 +18,7 @@ extension CIImage {
 /// One shot with its pictures, in output time.
 final class Placed {
     let shot: Shot, pictures: Pictures, box: CGRect, start: Double
-    var end: Double, leaves = true
+    var end: Double, leaves = true, over = false
     init(_ shot: Shot, _ w: Span, _ p: Pictures, _ box: CGRect) { self.shot = shot; self.box = box; start = w.start; end = w.end; pictures = p }
     /// 0 hidden, 1 fully there.
     func presence(_ t: Double) -> Double {
@@ -48,7 +48,7 @@ final class Stage: @unchecked Sendable {
         for z in edit.zooms { if let w = edit.window(z.from, z.to, spans) { zooms.append((w, z.scale, framing.starts.contains { abs($0 - w.start) < 0.25 })) } }
         for (n, s) in edit.shots.enumerated() {
             guard let w = edit.window(s, spans) else { continue }
-            let pictures: Pictures, free = s.place == "card" || s.place == "over" ? room(w, framing) : .zero
+            let pictures: Pictures, free = s.place == "card" || s.place == "over" ? room(w, framing, all: s.at != "middle") : .zero
             let box = s.place == "card" ? free : Stage.box(s.place, W, H)
             switch s.kind {
             case .picture: pictures = try Still(try locate(s.file, folder), longest: Int(1.3 * max(W, H)))
@@ -76,18 +76,19 @@ final class Stage: @unchecked Sendable {
     }
 
     /// The largest place beside the head and above the captions, for a card. The edges stay free for the buttons of the apps.
-    private func room(_ w: Span, _ framing: Framing) -> CGRect {
-        let floor = H * (edit.settings.captions ? 1.07 - edit.settings.captionY : 0.12), roof = H * (wide ? 0.93 : 0.91), side = wide ? 0.05 * W : 0.08 * W
+    private func room(_ w: Span, _ framing: Framing, all whole: Bool) -> CGRect {
+        let floor = H * (edit.settings.captions ? (wide ? 1.10 : 1.07) - edit.settings.captionY : 0.12), roof = H * (wide ? 0.93 : 0.91), side = wide ? 0.05 * W : 0.08 * W
         let all = CGRect(x: side, y: min(floor, 0.5 * H), width: W - 2 * side, height: roof - min(floor, 0.5 * H))
         guard let head = framing.head(w.start, w.end, CGSize(width: W, height: H), zoom: zoom) else { return wide ? all.insetBy(dx: 0.25 * W, dy: 0) : all.insetBy(dx: 0, dy: 0.2 * all.height) }
         if wide {
             let left = max(0, head.minX - all.minX), right = max(0, all.maxX - head.maxX), room = min(0.42 * W, max(left, right) * 0.94)
-            return CGRect(x: left > right ? all.minX : all.maxX - room, y: all.minY + 0.1 * all.height, width: room, height: 0.8 * all.height)
+            let side = CGRect(x: left > right ? all.minX : all.maxX - room, y: all.minY, width: room, height: all.height)
+            return whole ? side : side.insetBy(dx: 0, dy: 0.1 * all.height)
         }
         let above = all.maxY - max(all.minY, head.maxY), below = min(all.maxY, head.minY) - all.minY
         // Under the chin is where the eye already is. Above the head only when there is clearly more room.
         let use = above > 1.3 * below ? CGRect(x: all.minX, y: all.maxY - above, width: all.width, height: above) : CGRect(x: all.minX, y: all.minY, width: all.width, height: max(below, 0.16 * H))
-        return use.insetBy(dx: 0, dy: max(0, (use.height - 0.34 * H) / 2))
+        return whole ? use : use.insetBy(dx: 0, dy: max(0, (use.height - 0.34 * H) / 2))
     }
 
     /// True while a drawn page fills the picture.
@@ -128,6 +129,7 @@ final class Stage: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let all = CGRect(x: 0, y: 0, width: W, height: H)
         var image = speaker
+        for p in shots where t >= p.end + 1 && !p.over { p.over = true; p.pictures.close() }
         for p in shots where t >= p.start && t < p.end {
             guard var top = p.pictures.frame(t - p.start) else { continue }
             let s = p.shot, here = p.presence(t), x = min(1, (t - p.start) / max(0.1, p.end - p.start))
@@ -135,7 +137,7 @@ final class Stage: @unchecked Sendable {
             if s.kind == .graphic { top = top.placed(in: box, fill: false) } else if s.place == "over" { top = top.placed(in: box, fill: false) } else {
                 if s.place == "card" {   // as large as its shape allows
                     let k = min(box.width / top.extent.width, box.height / top.extent.height), w = top.extent.width * k, h = top.extent.height * k
-                    box = CGRect(x: box.midX - w / 2, y: box.midY - h / 2, width: w, height: h)
+                    box = CGRect(x: box.midX - w / 2, y: s.at == "top" ? box.maxY - h : s.at == "bottom" ? box.minY : box.midY - h / 2, width: w, height: h)
                 }
                 let moves = s.kind == .picture && s.motion != "none", slide = s.motion == "left" ? 1 - 2 * x : s.motion == "right" ? 2 * x - 1 : 0
                 let near = !moves ? 1 : s.motion == "in" ? 1 + 0.08 * x : s.motion == "out" ? 1.08 - 0.08 * x : 1.1
