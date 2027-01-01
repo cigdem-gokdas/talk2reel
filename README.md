@@ -9,7 +9,7 @@
 
 [Türkçe](README.tr.md)
 
-For people who film themselves talking and dislike editing. You give Claude the recording and, if you like, a sentence about what you want. It takes out the silences, the "um"s and the sentences you started twice, finds what matters, and adds what suits you: captions or none, transitions, pictures of what you mention, graphics drawn in code, a zoom on the important sentence, free music. It remembers what you liked, so the next video needs fewer words.
+For people who film themselves talking and dislike editing. You give Claude the recording and, if you like, a sentence about what you want. It takes out the silences, the "um"s and the sentences you started twice, finds what matters, and adds what suits you: captions or none, transitions, pictures of what you mention, graphics drawn in code, a zoom on the important sentence, free music. It makes upright reels and wide videos for YouTube, or both from one recording. It remembers what you liked, so the next video needs fewer words.
 
 There are no setup questions. It learns from what you say, from a video you edited before, and from what you change.
 
@@ -40,6 +40,10 @@ Then open Claude Code where your recording is and say:
 
 > Edit me.mov into a reel. I speak Turkish. No captions, quick transitions, calm music.
 
+Or for YouTube, and the reels that are in it:
+
+> Edit talk.mov for YouTube, with chapters. Then find me two reels in it.
+
 Have a video you already like? Say so first, it is measured and looked at:
 
 > This is how I edit: old.mp4. Do me.mov like that.
@@ -55,7 +59,7 @@ bin/talk2reel render ~/Movies/me.edit.json                   # writes me.reel.mp
 bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
-What you see, from a test video with a computer voice:
+A wide result is called `me.youtube.mp4`. What you see, from a test video with a computer voice:
 
 ```
    6.9  [9](sound 0.7s) | 0.5s |
@@ -69,6 +73,17 @@ ok    0 captions too long for the picture
 ok    heard again: 0.0% of the words differ. Beside cuts 0 of 10, elsewhere 0 of 25
 ```
 
+## Upright, wide, or both
+
+| You want | |
+|---|---|
+| a reel, 9:16 | `transcribe me.mov --shape vertical`. The picture follows your face |
+| a YouTube video, 16:9 | `transcribe me.mov --shape wide`. One quiet caption line near the bottom, or none; cards stand beside you; `chapters` are printed with their times for the description |
+| reels out of a long video | `version me.edit.json --from 412 --to 530`. Words 412 to 530 become `me.1.edit.json`, upright, with your cuts and corrections |
+| the whole thing in the other shape | `version me.edit.json --shape vertical` |
+
+Without `--shape` it takes the shape you always use. If it does not know you yet, a recording that is not upright and longer than 3 minutes stays wide, everything else becomes a reel. Your style is kept for each shape: no captions on YouTube does not mean no captions in your reels.
+
 ## Say what stays
 
 Everything Claude decides is in one file, `me.edit.json`. You can change it by hand and render again. Your recording is only read: a result that would land on it, or on any file under a name you chose, is refused.
@@ -77,21 +92,22 @@ Everything Claude decides is in one file, `me.edit.json`. You can change it by h
 |---|---|
 | `cuts` | `{"from": 9, "to": 9, "why": "um"}`: items by number, both ends included |
 | `fixes` | `{"11": "yoğurmak"}`: a caption the recogniser misheard |
-| `shots` | `{"from": 14, "to": 18, "file": "tower.jpg", "place": "split"}`: a picture, clip or graphic while those words are said. `full`, `split`, `card` or `over` |
+| `shots` | `{"from": 14, "to": 18, "file": "tower.jpg", "place": "split"}`: a picture, clip or graphic while those words are said. `full`, `split`, `card` or `over`; a card stands at the `top`, `middle` or `bottom` of the free room |
 | `transitions` | `{"before": 35, "kind": "whip"}`: `whip`, `zoom`, `blur`, `flash`, `dip`, `fade`, `push`, `wipe`, `circle` |
 | `zooms` | `{"from": 39, "to": 43, "scale": 1.25}`: closer while this is said |
 | `music` | `{"file": "calm.mp3", "under": 18}`: 18 LU under the voice, louder where nobody talks |
+| `chapters` | `{"before": 8, "title": "Why I began"}`: the list under a YouTube video |
 
 Everything hangs on the words, so it moves along when you cut something. A `sound` on a shot or transition can be `whoosh`, `pop` or `tick`.
 
 | Setting | Default | |
 |---|---|---|
-| `width`, `height`, `fps` | 1080, 1920, 30 | 1080 × 1080 is a square |
+| `width`, `height`, `fps` | 1080, 1920, 30 | set by `--shape` |
 | `maxPause` | 0.35 | longer silences shrink to this many seconds |
 | `zoom` | 1.06 | size change at each cut, 1 turns it off |
 | `loudness` | -14 | LUFS |
 | `captions` | true | |
-| `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70 | words at once, size, height on the screen |
+| `captionWords`, `captionSize`, `captionY` | 4, 82, 0.70; wide 8, 54, 0.89 | words at once, size, height on the screen |
 | `captionColor`, `captionActive`, `captionBox` | #FFFFFF, from the recording, none | the line, the word being said, a plate behind it |
 | `captionFont`, `captionUpper` | rounded, false | any font on your Mac, capitals |
 | `look` | none | `warm`, `cool`, `vivid`, `soft`, `mono` |
@@ -119,7 +135,7 @@ So that it looks like you and not like a template, the colours come from somethi
 
 | You | It learns |
 |---|---|
-| say it: "no captions, ever" | at once. `bin/talk2reel say "no captions, ever" captions=false` |
+| say it: "no captions, ever" | at once. `bin/talk2reel say "no captions, ever" captions=false`, with `--shape wide` only for YouTube |
 | show a video you finished | at once: shape, pace, captions and their place, silences, loudness. `bin/talk2reel study old.mp4` |
 | correct a result | after the second time: caption look, pauses, spellings, which cuts you put back, and which transitions, graphics and sounds you keep, remove or ask for. `bin/talk2reel learn ~/Movies/me.edit.json` |
 
@@ -175,7 +191,7 @@ It counts and keeps your sentences; there is no trained model behind it. From a 
 | Do the additions work? | 1 January 2027: every transition, place and graphic in a vertical and a wide test video, music 18 LU under the voice |
 
 ```bash
-swift test                                                   # 29 tests
+swift test                                                   # 37 tests
 mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .build/tv/make && swiftc -O tests-video/marks.swift -o .build/tv/marks
 .build/tv/make hdr .build/tv/hdr.mov && python3 tests-video/run.py hdr
 .build/tv/make landscape .build/tv/landscape.mov && python3 tests-video/extras.py vertical

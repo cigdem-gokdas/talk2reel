@@ -9,7 +9,7 @@
 
 [English](README.md)
 
-Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirsin, istersen bir cümleyle ne istediğini söylersin. Sessizlikleri, "ııı"ları ve iki kez başladığın cümleleri çıkarır, önemli yeri bulur ve sana yakışanı ekler: altyazı ya da hiç altyazı, geçişler, adı geçen şeyin görseli, kodla çizilmiş grafikler, önemli cümlede yakınlaşma, telifsiz müzik. Neyi sevdiğini hatırlar; sonraki videoda daha az anlatırsın.
+Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirsin, istersen bir cümleyle ne istediğini söylersin. Sessizlikleri, "ııı"ları ve iki kez başladığın cümleleri çıkarır, önemli yeri bulur ve sana yakışanı ekler: altyazı ya da hiç altyazı, geçişler, adı geçen şeyin görseli, kodla çizilmiş grafikler, önemli cümlede yakınlaşma, telifsiz müzik. Dikey Reels de yapar, yatay YouTube videosu da, tek kayıttan ikisini birden de. Neyi sevdiğini hatırlar; sonraki videoda daha az anlatırsın.
 
 Kurulum sorusu yok. Söylediklerinden, daha önce kurguladığın bir videodan ve değiştirdiklerinden öğrenir.
 
@@ -40,6 +40,10 @@ Sonra kaydının olduğu klasörde Claude Code'u aç ve yaz:
 
 > me.mov videomu kurgula, reels yap. Altyazı istemiyorum, geçişler hızlı, müzik sakin olsun.
 
+YouTube için, içindeki Reels'lerle birlikte:
+
+> konusma.mov'u YouTube için kurgula, bölümleri de yaz. Sonra içinden iki reels çıkar.
+
 Sevdiğin bir videon varsa önce onu göster; ölçer ve bakar:
 
 > Ben böyle kurguluyorum: eski.mp4. me.mov'u da böyle yap.
@@ -56,6 +60,17 @@ bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
 Kesimler, görseller, geçişler ve müzik tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
+
+## Dikey, yatay ya da ikisi
+
+| İstediğin | |
+|---|---|
+| Reels, 9:16 | `transcribe me.mov --shape vertical`. Görüntü yüzünü izler |
+| YouTube videosu, 16:9 | `transcribe me.mov --shape wide`. Altta tek sakin altyazı satırı ya da hiç; kartlar yanında durur; `chapters` bölümleri açıklamaya yapıştırman için süreleriyle yazılır. Sonuç `me.youtube.mp4` |
+| uzun videodan Reels | `version me.edit.json --from 412 --to 530`. 412 ile 530 arasındaki kelimeler dikey `me.1.edit.json` olur; kesimlerin ve düzeltmelerin korunur |
+| tamamının öbür biçimi | `version me.edit.json --shape vertical` |
+
+`--shape` yazmazsan hep kullandığın biçimi seçer. Seni henüz tanımıyorsa dikey olmayan ve 3 dakikadan uzun kayıt yatay kalır, gerisi Reels olur. Tarzın her biçim için ayrı tutulur: YouTube'da altyazı istememen Reels'te de istemediğin anlamına gelmez.
 
 ## Görsel, grafik, müzik
 
