@@ -49,6 +49,10 @@ public struct Settings: Codable, Equatable, Sendable {
     public var paper = "#FFF8EC"
     public var ink = "#2F2A26"
     public var accent = "#FFD27A"
+    /// Roundness of plates in percent of their width, 0 is a sharp corner.
+    public var corner = 1.0
+    /// true: cards stand on a plate. false: the words stand on the picture itself.
+    public var plate = false
     public init() {}
 
     /// One setting by its name, so style rules, habits and files all go through the same list.
@@ -69,6 +73,7 @@ public struct Settings: Codable, Equatable, Sendable {
         Field("loudness", \.loudness), Field("captions", \.captions), Field("captionWords", \.captionWords), Field("captionSize", \.captionSize),
         Field("captionY", \.captionY), Field("captionColor", \.captionColor), Field("captionActive", \.captionActive), Field("captionFont", \.captionFont),
         Field("captionUpper", \.captionUpper), Field("captionBox", \.captionBox), Field("look", \.look), Field("paper", \.paper), Field("ink", \.ink), Field("accent", \.accent),
+        Field("corner", \.corner), Field("plate", \.plate),
     ]
     public subscript(name: String) -> String? { Settings.fields.first { $0.name == name }?.get(self) }
     /// False when there is no such setting or the value does not fit it.
@@ -89,6 +94,7 @@ public struct Settings: Codable, Equatable, Sendable {
         if !(1...2).contains(zoom) { out.append("zoom must be between 1 and 2") }
         if captionWords < 1 { out.append("captionWords must be at least 1") }
         if captionSize <= 0 { out.append("captionSize must be above 0") }
+        if !(0...10).contains(corner) { out.append("corner must be between 0 and 10") }
         if !Settings.looks.contains(look) { out.append("look must be one of " + Settings.looks.joined(separator: ", ")) }
         for (name, c) in [("captionColor", captionColor), ("captionActive", captionActive), ("captionBox", captionBox), ("paper", paper), ("ink", ink), ("accent", accent)]
         where !(c.isEmpty && name == "captionBox") && c.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) == nil { out.append("\(name) must look like #FFE08A") }

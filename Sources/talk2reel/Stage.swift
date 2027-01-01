@@ -56,7 +56,7 @@ final class Stage: @unchecked Sendable {
             case .graphic:
                 let url: URL
                 if (s.file as NSString).pathExtension.isEmpty {
-                    guard let g = graphicsFolder()?.appendingPathComponent(s.file + ".html"), FileManager.default.fileExists(atPath: g.path) else { throw Failure("there is no graphic called \"\(s.file)\". See: talk2reel graphics") }
+                    guard let g = graphic(s.file) else { throw Failure("there is no graphic called \"\(s.file)\". See: talk2reel graphics") }
                     url = g
                 } else { url = try locate(s.file, folder) }
                 let out = desk.appendingPathComponent("graphic-\(n).mov")
@@ -141,7 +141,7 @@ final class Stage: @unchecked Sendable {
                 let near = !moves ? 1 : s.motion == "in" ? 1 + 0.08 * x : s.motion == "out" ? 1.08 - 0.08 * x : 1.1
                 top = top.placed(in: box, fill: true, zoom: near, shift: slide * 0.045 * box.width).cropped(to: box)
                 if s.place == "card" {
-                    let round = CIFilter.roundedRectangleGenerator(); round.extent = box; round.radius = Float(0.035 * min(W, H)); round.color = .white
+                    let round = CIFilter.roundedRectangleGenerator(); round.extent = box; round.radius = Float(edit.settings.corner / 100 * box.width); round.color = .white
                     let shape = round.outputImage!
                     top = top.applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: shape])
                     let dark = shape.applyingFilter("CIColorMatrix", parameters: ["inputRVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.35)])

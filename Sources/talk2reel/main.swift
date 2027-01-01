@@ -173,6 +173,7 @@ do {
         let style = try loadStyle()
         var edit = try await transcribe(url, language: language)
         style.apply(to: &edit)
+        if let p = await palette(AVURLAsset(url: url)) { style.colour(&edit.settings, from: p) }
         var saved = edit
         // Beside the recording its name is enough, so the file does not tell where your folders are.
         if URL(fileURLWithPath: target).deletingLastPathComponent().standardizedFileURL == url.deletingLastPathComponent() { saved.source = url.lastPathComponent }
@@ -193,6 +194,17 @@ do {
         do { style.learn(try Lesson(proposal: try load(first.path), final: try load(p))) }
         catch is Lesson.NotTheSame { throw Failure("\(first.lastPathComponent) belongs to another transcript of this video") }
         try lasting(style)
+        // Pages that were written for this person and stayed in the video become theirs, for the next one.
+        let final = try load(p)
+        for s in final.shots where s.file.hasSuffix(".html") {
+            guard let page = try? locate(s.file, folder(p)) else { continue }
+            let kept = ownGraphics.appendingPathComponent(page.lastPathComponent)
+            if sameFile(page, kept) { continue }
+            try FileManager.default.createDirectory(at: ownGraphics, withIntermediateDirectories: true)
+            if let kit = graphicsFolder()?.appendingPathComponent("kit.js"), !FileManager.default.fileExists(atPath: ownGraphics.appendingPathComponent("kit.js").path) { try FileManager.default.copyItem(at: kit, to: ownGraphics.appendingPathComponent("kit.js")) }
+            try Data(contentsOf: page).write(to: kept, options: .atomic)
+            note("Kept as one of their own graphics: \(page.deletingPathExtension().lastPathComponent)")
+        }
         print(style.summary())
     case "say":
         var style = try loadStyle(), set: [String: String] = [:]
@@ -249,9 +261,15 @@ do {
         print(page.path)
     case "graphics":
         guard let g = graphicsFolder() else { throw Failure("the folder graphics is missing beside the tool") }
-        for f in try FileManager.default.contentsOfDirectory(at: g, includingPropertiesForKeys: nil).filter({ $0.pathExtension == "html" }).sorted(by: { $0.path < $1.path }) {
-            let about = (try? String(contentsOf: f, encoding: .utf8))?.split(separator: "\n").first.map { $0.replacingOccurrences(of: "<!-- ", with: "").replacingOccurrences(of: " -->", with: "") } ?? ""
-            print("\(f.deletingPathExtension().lastPathComponent): \(about)")
+        for (title, place) in [("THEIR OWN, use these first", ownGraphics), ("FOR EVERYBODY, only for a plain number or list", g)] {
+            let pages = ((try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "html" }.sorted { $0.path < $1.path }
+            if pages.isEmpty { continue }
+            print(title)
+            for f in pages {
+                let first = (try? String(contentsOf: f, encoding: .utf8))?.split(separator: "\n").first.map(String.init) ?? ""
+                let about = first.hasPrefix("<!--") ? first.replacingOccurrences(of: "<!-- ", with: "").replacingOccurrences(of: " -->", with: "") : ""
+                print("  \(f.deletingPathExtension().lastPathComponent): \(about)")
+            }
         }
         print("\nOne of your own: any .html page beside the edit. Copy from \(g.path)")
     case "find":
