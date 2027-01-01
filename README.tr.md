@@ -13,7 +13,7 @@ Kendini konuşurken çeken ama kurguyu sevmeyenler için. Kaydı Claude'a verirs
 
 Kurulum sorusu yok. Söylediklerinden, daha önce kurguladığın bir videodan ve değiştirdiklerinden öğrenir.
 
-Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 2.400 satır Swift. Videon Mac'inden çıkmaz.
+Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 2.700 satır Swift. Videon Mac'inden çıkmaz.
 
 **Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü. iPhone kaydıyla henüz denenmedi.
 
@@ -62,6 +62,10 @@ bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 Kesimler, görseller, geçişler ve müzik tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
 
 ## Dikey, yatay ya da ikisi
+
+<img src="docs/both.webp" width="860" alt="Aynı an iki kez. Solda YouTube için yatay: konuşmacı, yanındaki boş duvarda büyük harflerle görevi, altta tek satır altyazı. Sağda Reels için dikey: görüntü ona göre kesilmiş, aynı yazı ceketinin üstünde, altyazı iki satır">
+
+Tek kurgu, iki biçim: Reels, yatay videonun içinden `version` ile alındı. Yazı ve grafik yeni yerini kendi buldu.
 
 | İstediğin | |
 |---|---|
@@ -119,6 +123,8 @@ Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kay
 | Türkçe kelime ne kadar yanlış? | insanların okuduğu 2.166 kelimede %10,9 ([FLEURS](https://huggingface.co/datasets/google/fleurs)), harfte %3,3 |
 | Kesim gerçek konuşmayı bozuyor mu? | üç konuşmanın 10 dakikasında, yeniden dinleyince kesim yanındaki kelimelerin %8,9'u, diğerlerinin %5,5'i farklı çıktı. Yani biraz: kesim yerlerini dinle |
 | Ne kadar sürüyor? | 3 dakikalık konuşma: döküm 12, işleme 38 saniye. Bir fotoğraf, iki grafik ve müzikli 22 saniyelik video: 12 saniye |
+| Uzun kayıtta? | 1 Ocak 2027: bir konuşmanın yedi kez art arda eklenmesiyle yapılan 23 dakika 71 saniyede yazıya döküldü, 4,5 dakikada 234 kesimli 19 dakikalık YouTube videosu oldu, 1,3 GB bellekle. Full HD'de sonucun uzunluğunun yaklaşık üçte biri sürer. 4K denenmedi |
+| Ses sonuna kadar görüntüyle mi? | 13,5 dakikaya yayılan 200 işaret, geldikleri kayda göre en çok yaklaşık 1 ms oynadı |
 | Eski videoyu doğru okuyor mu? | kendi sonuçlarından birinde altyazının yeri 0,70 (doğrusu 0,70), 4 kelime (4), boyut 81 (82). Gürültülü yerde sessizlikleri uzun ölçüyor, kısık müzikten yalnız şüpheleniyor |
 
 ## Sınırlar

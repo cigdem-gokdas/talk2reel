@@ -13,7 +13,7 @@ For people who film themselves talking and dislike editing. You give Claude the 
 
 There are no setup questions. It learns from what you say, from a video you edited before, and from what you change.
 
-The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 2,400 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
+The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 2,700 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
 
 **Experimental.** Measured on test videos and three conference talks. No iPhone recording has been tried yet.
 
@@ -74,6 +74,10 @@ ok    heard again: 0.0% of the words differ. Beside cuts 0 of 10, elsewhere 0 of
 ```
 
 ## Upright, wide, or both
+
+<img src="docs/both.webp" width="860" alt="The same moment twice. Left, wide for YouTube: the speaker, his job in large words on the empty wall beside him, one caption line at the bottom. Right, upright for a reel: the picture is cut to him, the same words stand over his jacket, the caption has two lines">
+
+One edit, two shapes: the reel was taken out of the wide video with `version`. Words and graphic found their new places by themselves.
 
 | You want | |
 |---|---|
@@ -187,6 +191,8 @@ It counts and keeps your sentences; there is no trained model behind it. From a 
 | How often is a Turkish word wrong? | 10.9% of 2,166 words read by people ([FLEURS](https://huggingface.co/datasets/google/fleurs), 124 clips, 25 minutes). By letter 3.3% |
 | Do cuts harm real speech? | In 10 minutes of three talks, a second listening missed 8.9% of the words beside cuts and 5.5% of the others. So a little: listen to the cuts |
 | How long does it take? | A 3-minute talk: 12 s to transcribe, 38 s to render. 22 s of video with a photo, two graphics and music: 12 s |
+| And a long one? | 1 January 2027: 23 minutes, made of one talk played seven times, were written down in 71 s and became a 19-minute YouTube video with 234 cuts in 4.5 minutes, with 1.3 GB of memory. In full HD it takes about a third of the length of the result. 4K was not tried |
+| Does sound stay with picture to the end? | 200 marks over 13.5 minutes: within about 1 ms of the recording they came from |
 | Does it read an old video right? | On one of its own results: caption height 0.70 (true 0.70), 4 words (4), size 81 (82). Silences come out too long when the room is noisy, and quiet music is only suspected |
 | Do the additions work? | 1 January 2027: every transition, place and graphic in a vertical and a wide test video, music 18 LU under the voice |
 
