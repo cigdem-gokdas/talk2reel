@@ -2,13 +2,14 @@ import Foundation
 
 extension Sound {
     /// Lays music under the voice: quieter while someone talks, looped when it is short, faded at both ends.
-    public mutating func add(_ music: Sound, _ m: Music, in window: Span, speech: [Span]) {
+    /// `voice` is the loudness of the voice alone, when other music lies there already.
+    public mutating func add(_ music: Sound, _ m: Music, in window: Span, speech: [Span], voice: Double? = nil) {
         let first = Int(m.start * Double(Sound.rate)), a = max(0, Int(window.start * Double(Sound.rate))), b = min(frames, Int(window.end * Double(Sound.rate)))
         guard b > a, music.frames - first > Sound.rate / 2 else { return }
         let piece = Sound(Array(music.samples[(2 * max(0, first))...]))
         let used = Sound(Array(piece.samples.prefix(2 * (b - a))))
         guard let loud = used.loudness() ?? piece.loudness() else { return }
-        let base = (loudness() ?? -20) - m.under - loud
+        let base = (voice ?? loudness() ?? -20) - m.under - loud
         // 1 where someone talks. Short holes stay quiet, so the music does not pump between words.
         var talk = [Bool](repeating: false, count: (b - a) / 480 + 1)
         var joined: [Span] = []

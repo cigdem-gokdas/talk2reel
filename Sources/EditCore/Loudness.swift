@@ -25,21 +25,19 @@ public struct Sound: Sendable {
 
     /// Integrated loudness in LUFS (ITU-R BS.1770-4, with both gates). Nil for silence.
     public func loudness() -> Double? {
-        var power = [Double](repeating: 0, count: frames)
+        // Power of every tenth of a second. A block is four of them, so a long recording needs no list of all its samples.
+        let hop = Sound.rate / 10, whole = frames / hop
+        guard whole >= 4 else { return nil }
+        var power = [Double](repeating: 0, count: whole)
         for channel in 0..<2 {
             var shelf = Biquad(1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585)
             var high = Biquad(1, -2, 1, -1.99004745483398, 0.99007225036621)
-            for i in 0..<frames {
+            for h in 0..<whole { for i in (h * hop)..<((h + 1) * hop) {
                 let y = high.step(shelf.step(Double(samples[2 * i + channel])))
-                power[i] += y * y
-            }
+                power[h] += y * y
+            } }
         }
-        let block = Sound.rate * 4 / 10, hop = Sound.rate / 10
-        guard frames >= block else { return nil }
-        var sums = [0.0]
-        sums.reserveCapacity(frames + 1)
-        for p in power { sums.append(sums.last! + p) }
-        let blocks = stride(from: 0, through: frames - block, by: hop).map { (sums[$0 + block] - sums[$0]) / Double(block) }
+        let blocks = (0...(whole - 4)).map { power[$0..<($0 + 4)].reduce(0, +) / Double(4 * hop) }
         func lufs(_ p: Double) -> Double { -0.691 + 10 * log10(p) }
         func mean(_ x: [Double]) -> Double { x.reduce(0, +) / Double(x.count) }
         let loud = blocks.filter { $0 > 0 && lufs($0) > -70 }

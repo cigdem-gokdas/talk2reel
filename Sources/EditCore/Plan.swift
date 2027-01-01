@@ -160,9 +160,9 @@ public func wordErrors(expected: [String], heard: [String], language: String) ->
     func clean(_ w: String) -> String { String(w.lowercased(with: locale).filter { $0.isLetter || $0.isNumber }) }
     let a = expected.map(clean), b = heard.map(clean).filter { !$0.isEmpty }
     if a.isEmpty { return (b.isEmpty ? 0 : 1, b, []) }
-    var d = [[Int]](repeating: [Int](repeating: 0, count: b.count + 1), count: a.count + 1)
-    for i in 0...a.count { d[i][0] = i }
-    for j in 0...b.count { d[0][j] = j }
+    var d = [[Int32]](repeating: [Int32](repeating: 0, count: b.count + 1), count: a.count + 1)   // an hour has 8,000 words
+    for i in 0...a.count { d[i][0] = Int32(i) }
+    for j in 0...b.count { d[0][j] = Int32(j) }
     if !b.isEmpty { for i in 1...a.count { for j in 1...b.count {
         d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
     } } }
