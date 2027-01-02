@@ -41,7 +41,7 @@ mkdir -p ~/.claude/skills
 curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead. Several clips, photos, cutting to music and the commands `change`, `text`, `note` and `account` came after v0.2.0: until the next release they are only in the clone.
+That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
 
 Or as a plugin. In Claude Code:
 

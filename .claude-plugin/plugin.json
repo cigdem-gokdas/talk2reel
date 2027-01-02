@@ -1,6 +1,6 @@
 {
   "name": "talk2reel",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Edits your videos on your Mac in your own style, and learns that style as you go. Talks, vlogs, dance, travel and more, from one recording or many clips, upright or wide, with Apple's own frameworks only.",
   "author": { "name": "Çiğdem Gökdaş", "url": "https://github.com/cigdem-gokdas" },
   "homepage": "https://github.com/cigdem-gokdas/talk2reel",
