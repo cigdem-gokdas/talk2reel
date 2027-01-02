@@ -1,13 +1,13 @@
 """Word error rate on people reading known sentences: fleurs.py <folder with test.tsv and test/*.wav>"""
 import csv, difflib, glob, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-talk2reel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".build", "release", "talk2reel"); d = sys.argv[1]
+editlikeme = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".build", "release", "editlikeme"); d = sys.argv[1]
 said = {r[1]: r[2] for r in csv.reader(open(f"{d}/test.tsv", encoding="utf8"), delimiter="\t", quoting=csv.QUOTE_NONE)}
 low = lambda s: re.findall(r"\w+", s.replace("’", "").replace("'", "").replace("İ", "i").replace("I", "ı").lower())
 def one(f):
     out = f + ".json"
     if os.path.exists(out): os.remove(out)
-    r = subprocess.run([talk2reel, "transcribe", f, "--out", out], capture_output=True, text=True)
+    r = subprocess.run([editlikeme, "transcribe", f, "--out", out], capture_output=True, text=True)
     if r.returncode: return f, None, r.stderr.strip()
     e = json.load(open(out)); return f, [i["text"] for i in e["items"] if i["kind"] == "word"], e["duration"]
 def dist(a, b):

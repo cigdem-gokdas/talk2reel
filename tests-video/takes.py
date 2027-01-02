@@ -1,7 +1,7 @@
 """Three cameras, one dance, one song. Every cut must lie on a beat, every camera must show the flash when the beat is heard, upright and in its own colour."""
 import json, os, subprocess, sys, time
-os.environ["TALK2REEL_STYLE"] = "/nonexistent/style.json"
-here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, "..", ".build", "tv"); tool = os.path.join(here, "..", ".build", "release", "talk2reel"); d = os.path.join(work, "dance")
+os.environ["EDITLIKEME_STYLE"] = "/nonexistent/style.json"
+here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, "..", ".build", "tv"); tool = os.path.join(here, "..", ".build", "release", "editlikeme"); d = os.path.join(work, "dance")
 p = lambda n: os.path.join(d, n)
 def sh(*a, good=True):
     t = time.time(); r = subprocess.run(a, capture_output=True, text=True)
@@ -45,7 +45,7 @@ late = [min((f - b for b in [0] + beats), key=abs) for f in flash]
 ok(f"{len(flash)} flashes, off the beat by at most {max(map(abs, late), default=9)*1000:.0f} ms", len(flash) >= 10 and max(map(abs, late)) < 0.05)
 marks = {c: [r[6] for r, s in zip(rows, seen) if s[1] == ground[c] and r[6] >= 0] for c in (1, 3)}
 ok("upright: the red mark is at the top", all(m and max(m) < 0.3 for m in marks.values()))
-os.environ["TALK2REEL_STYLE"] = p("style.json"); learned = sh(tool, "study", p("t.reel.mp4")); os.remove(p("style.json")); os.environ["TALK2REEL_STYLE"] = "/nonexistent/style.json"
+os.environ["EDITLIKEME_STYLE"] = p("style.json"); learned = sh(tool, "study", p("t.reel.mp4")); os.remove(p("style.json")); os.environ["EDITLIKEME_STYLE"] = "/nonexistent/style.json"
 ok("its own style is read from it: " + next((l[4:] for l in learned.split("\n") if "beat" in l), learned), "lie on the beat" in learned)
 check = sh(tool, "check", p("t.edit.json"), p("t.reel.mp4"), good=False)
 ok("check: " + " / ".join(l[:60] for l in check.split("\n") if l), "WRONG" not in check)

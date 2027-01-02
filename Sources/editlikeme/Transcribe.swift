@@ -68,7 +68,7 @@ func recognise(_ sound: Sound, language: String) async throws -> [Item] {
             try await request.downloadAndInstall()
         }
     }
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("talk2reel-\(UUID().uuidString).wav")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("editlikeme-\(UUID().uuidString).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     try writeWav(sound, url)
     let analyzer = SpeechAnalyzer(modules: [module])
@@ -142,7 +142,7 @@ func transcribe(_ footage: Footage, source: String, clips: [Recording] = [], lis
         if clips.isEmpty { length = min(length, Double(sound.frames) / Double(Sound.rate)) }
         items += try await heard(sound, language: language).map { var i = $0; i.start += p.start; i.end = min(i.end + p.start, p.start + max(p.length, 0.1) + 0.15); return i }.filter { $0.end > $0.start }
     } }
-    if items.isEmpty, clips.isEmpty { throw Failure("no \(language) speech found. For a video without words: talk2reel gather") }
+    if items.isEmpty, clips.isEmpty { throw Failure("no \(language) speech found. For a video without words: editlikeme gather") }
     var edit = Edit(source: source, language: language, duration: length, items: clips.isEmpty ? withSilences(items, duration: length) : withSilences(items, in: clips))
     edit.clips = clips
     if !items.isEmpty { try await seeSilences(&edit, footage) }

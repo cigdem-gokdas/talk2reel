@@ -67,7 +67,7 @@ func seeSilences(_ edit: inout Edit, _ footage: Footage) async throws {
         for x in p { other += around.map { differs(x.grey, $0) }.min() ?? 0 }
         other /= Double(max(1, p.count))
         edit.items[i].text = m > 2 * usual + 0.02 ? "moves" : other > 0.2 ? "looks different" : ""
-        if ProcessInfo.processInfo.environment["TALK2REEL_MEASURE"] != nil { note(String(format: "%d %.1f-%.1f moves %.3f usual %.3f other %.3f", q.id, q.start, q.end, m, usual, other)) }
+        if ProcessInfo.processInfo.environment["EDITLIKEME_MEASURE"] != nil { note(String(format: "%d %.1f-%.1f moves %.3f usual %.3f other %.3f", q.id, q.start, q.end, m, usual, other)) }
         // Before the first and after the last word somebody usually walks to the camera.
         if !edit.items[i].text.isEmpty, before != nil, after != nil { edit.keeps.append(Keep(from: q.id, to: q.id, why: edit.items[i].text)) }
     }
@@ -95,7 +95,7 @@ final class Listener: NSObject, SNResultsObserving {
         heard.append((r.timeRange.start.seconds, r.timeRange.duration.seconds, best.identifier, best.confidence, r.classification(forIdentifier: "music")?.confidence ?? 0))
     }
     static func listen(_ sound: Sound) throws -> Listener {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("talk2reel-\(UUID().uuidString).wav")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("editlikeme-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: url) }
         try writeWav(sound, url)
         let file = try SNAudioFileAnalyzer(url: url), ear = Listener()

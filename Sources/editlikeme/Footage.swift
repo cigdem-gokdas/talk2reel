@@ -68,7 +68,7 @@ struct Footage: @unchecked Sendable {
 actor Photos {
     static let shared = Photos()
     private var made: [URL: URL] = [:]
-    static let desk = FileManager.default.temporaryDirectory.appendingPathComponent("talk2reel-photos-\(ProcessInfo.processInfo.processIdentifier)")
+    static let desk = FileManager.default.temporaryDirectory.appendingPathComponent("editlikeme-photos-\(ProcessInfo.processInfo.processIdentifier)")
 
     func film(_ url: URL) async throws -> URL {
         if let m = made[url] { return m }
@@ -109,7 +109,7 @@ final class Painter: NSObject, AVVideoCompositing {
             timeRange = range; self.track = track; self.turn = turn; self.paint = paint; requiredSourceTrackIDs = [NSNumber(value: track)]
         }
     }
-    private let queue = DispatchQueue(label: "talk2reel.paint"), context = CIContext(options: [.cacheIntermediates: false])
+    private let queue = DispatchQueue(label: "editlikeme.paint"), context = CIContext(options: [.cacheIntermediates: false])
     /// The Rec. 709 that AVFoundation means. The one of Core Graphics has another curve and would make every picture lighter.
     private static let space = CVImageBufferCreateColorSpaceFromAttachments([kCVImageBufferColorPrimariesKey: kCVImageBufferColorPrimaries_ITU_R_709_2, kCVImageBufferTransferFunctionKey: kCVImageBufferTransferFunction_ITU_R_709_2,
                                                                              kCVImageBufferYCbCrMatrixKey: kCVImageBufferYCbCrMatrix_ITU_R_709_2] as CFDictionary)!.takeRetainedValue()

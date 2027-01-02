@@ -1,8 +1,8 @@
 """Every kind of shot, graphic, transition, zoom, music and small sound in one video, without the network: extras.py vertical|wide [keep]"""
 import json, math, os, shutil, struct, subprocess, sys, tempfile, wave, zlib
 here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, "..", ".build", "tv"); shape = sys.argv[1]
-tool = os.path.join(here, "..", ".build", "release", "talk2reel"); box = tempfile.mkdtemp(); p = lambda n: os.path.join(box, n)
-os.environ["TALK2REEL_STYLE"] = p("none/style.json"); bad = []
+tool = os.path.join(here, "..", ".build", "release", "editlikeme"); box = tempfile.mkdtemp(); p = lambda n: os.path.join(box, n)
+os.environ["EDITLIKEME_STYLE"] = p("none/style.json"); bad = []
 def say(ok, text): print(("ok    " if ok else "WRONG ") + text); ok or bad.append(text)
 def sh(*a):
     r = subprocess.run([tool, *a], capture_output=True, text=True); return r.returncode, r.stdout + r.stderr

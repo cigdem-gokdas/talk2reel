@@ -2,10 +2,10 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="art/hero-mobile-dark.svg">
     <source media="(max-width: 600px)" srcset="art/hero-mobile-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="art/hero-dark.svg">
-    <img src="art/hero-light.svg" width="860" alt="talk2reel. Hand over your clips, get back a video, edited the way you like it. A Claude skill that uses nothing but Apple&#x27;s own frameworks. Bars of speech lose their pauses beside a phone that shows a talking person with a caption.">
+    <img src="art/hero-light.svg" width="860" alt="editlikeme-mac. Hand over your clips, get back a video, edited the way you like it. A Claude skill that uses nothing but Apple&#x27;s own frameworks. Bars of speech lose their pauses beside a phone that shows a talking person with a caption.">
 </picture>
 
-# talk2reel
+# editlikeme-mac
 
 [Türkçe](README.tr.md)
 
@@ -38,15 +38,15 @@ Left, the recording. Right, four moments of one result: captions, a photo found 
 
 ```bash
 mkdir -p ~/.claude/skills
-curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
+The file and the folder in it still have the earlier name, talk2reel, until the next release. That is the finished skill from [Releases](https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
 
 Or as a plugin. In Claude Code:
 
 ```
-/plugin install talk2reel --marketplace cigdem-gokdas/talk2reel
+/plugin install editlikeme-mac --marketplace cigdem-gokdas/editlikeme-mac
 ```
 
 The plugin brings the code, not the finished tool, so it needs the same command line tools and builds itself the first time. Take one of the two ways, not both.
@@ -72,10 +72,10 @@ A clone builds the tool on its first run, about 20 seconds. The first time you u
 Without Claude:
 
 ```bash
-cd ~/.claude/skills/talk2reel
-bin/talk2reel transcribe ~/Movies/me.mov --language tr-TR    # writes me.edit.json, prints the transcript
-bin/talk2reel render ~/Movies/me.edit.json                   # writes me.reel.mp4
-bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
+cd ~/.claude/skills/editlikeme-mac
+bin/editlikeme transcribe ~/Movies/me.mov --language tr-TR    # writes me.edit.json, prints the transcript
+bin/editlikeme render ~/Movies/me.edit.json                   # writes me.reel.mp4
+bin/editlikeme check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
 A wide result is called `me.youtube.mp4`. What you see, from a test video with a computer voice:
@@ -111,8 +111,8 @@ Without `--shape` it takes the shape you always use. If it does not know you yet
 ## Many clips, music, no words
 
 ```bash
-bin/talk2reel gather ~/Movies/dance --music ~/Movies/song.m4a --no-words    # writes dance.edit.json
-bin/talk2reel look ~/Movies/dance/dance.edit.json                           # pictures of every clip
+bin/editlikeme gather ~/Movies/dance --music ~/Movies/song.m4a --no-words    # writes dance.edit.json
+bin/editlikeme look ~/Movies/dance/dance.edit.json                           # pictures of every clip
 ```
 
 `gather` tells second by second how much moves and how loud it is, writes down what is said, and listens to the song. From the test recordings:
@@ -147,10 +147,10 @@ Then Claude looks at the pictures and writes `takes`, one after another:
 Everything Claude decides is in one file, `me.edit.json`. Change it by hand or in short lines, and render again:
 
 ```bash
-bin/talk2reel show me.edit.json                       # sentences with their numbers
-bin/talk2reel change me.edit.json cut 12-15 repeated  # also uncut, keep, fix, set, add, replace, remove
-bin/talk2reel text me.edit.json                       # only what stays, to read
-bin/talk2reel note me.edit.json "the dog stays"       # kept in me.notes.md for a later chat
+bin/editlikeme show me.edit.json                       # sentences with their numbers
+bin/editlikeme change me.edit.json cut 12-15 repeated  # also uncut, keep, fix, set, add, replace, remove
+bin/editlikeme text me.edit.json                       # only what stays, to read
+bin/editlikeme note me.edit.json "the dog stays"       # kept in me.notes.md for a later chat
 ```
 
 Claude works the same way, so it never has to read the file with the seconds of every word: for a talk of 3 minutes that is 46,000 characters, the numbered sentences are 4,200. It is shown every sentence, and a picture at least every two seconds; nothing is sorted out before it has looked.
@@ -184,30 +184,30 @@ Everything hangs on the words, so it moves along when you cut something. A `soun
 | `paper`, `ink`, `accent` | from the recording | colours of the graphics |
 | `plate`, `corner` | false, 1 | a plate behind the words of a card, and how round it is |
 
-`bin/talk2reel languages` lists the 54 languages and regions macOS can write down. Turkish is the one that was measured.
+`bin/editlikeme languages` lists the 54 languages and regions macOS can write down. Turkish is the one that was measured.
 
 ## Pictures, graphics and music
 
 ```bash
-bin/talk2reel find picture Galata Tower            # free to use, with a page of previews
-bin/talk2reel find music calm piano
-bin/talk2reel get 3 ~/Movies/me.edit.json          # into me.assets, with the name of its maker
-bin/talk2reel graphics                             # title, number, list, compare, quote, bars
+bin/editlikeme find picture Galata Tower            # free to use, with a page of previews
+bin/editlikeme find music calm piano
+bin/editlikeme get 3 ~/Movies/me.edit.json          # into me.assets, with the name of its maker
+bin/editlikeme graphics                             # title, number, list, compare, quote, bars
 ```
 
 Searches go to Wikimedia Commons and Openverse and show only public domain, CC0 and CC BY. `render` prints whom your post has to name. Your own pictures and clips work the same way: put the file name into `shots`.
 
 Graphics are code, no image generator: an .html page with one function, `draw(t, d)`, which Claude writes for your sentence and the tool draws frame by frame, without network. The six that come along are for a plain number or list.
 
-So that it looks like you and not like a template, the colours come from something small and vivid in your own recording, words stand on the picture without a box, and a graphic you keep is saved as yours in `~/.talk2reel/graphics` and used again.
+So that it looks like you and not like a template, the colours come from something small and vivid in your own recording, words stand on the picture without a box, and a graphic you keep is saved as yours in `~/.editlikeme/graphics` and used again.
 
 ## Your style
 
 | You | It learns |
 |---|---|
-| say it: "no captions, ever" | at once. `bin/talk2reel say "no captions, ever" captions=false`, with `--shape wide` only for YouTube |
-| show a video you finished | at once: shape, pace, whether it is cut to the beat, captions and their place, silences, loudness. `bin/talk2reel study old.mp4` |
-| correct a result | after the second time: caption look, pauses, spellings, which cuts you put back, and which transitions, graphics and sounds you keep, remove or ask for, how long your takes are, which pictures you took out. `bin/talk2reel learn ~/Movies/me.edit.json` |
+| say it: "no captions, ever" | at once. `bin/editlikeme say "no captions, ever" captions=false`, with `--shape wide` only for YouTube |
+| show a video you finished | at once: shape, pace, whether it is cut to the beat, captions and their place, silences, loudness. `bin/editlikeme study old.mp4` |
+| correct a result | after the second time: caption look, pauses, spellings, which cuts you put back, and which transitions, graphics and sounds you keep, remove or ask for, how long your takes are, which pictures you took out. `bin/editlikeme learn ~/Movies/me.edit.json` |
 
 What you said beats what you showed, and two later corrections beat both. The next video starts from all of it:
 
@@ -217,7 +217,7 @@ What you said beats what you showed, and two later corrections beat both. The ne
   transition flash: shown 4, kept 0, asked for 0 more, 0.0 a minute. they take it out: stop using it
 ```
 
-`bin/talk2reel style` shows everything, `forget` removes one thing or all. It stays in `~/.talk2reel/style.json` on your Mac. `bin/talk2reel skill` writes it as a Claude skill of your own, `my-video-style`, to read, move or share.
+`bin/editlikeme style` shows everything, `forget` removes one thing or all. It stays in `~/.editlikeme/style.json` on your Mac. `bin/editlikeme skill` writes it as a Claude skill of your own, `my-video-style`, to read, move or share.
 
 ### The same style on all your Macs
 
@@ -225,7 +225,7 @@ Your style stays on one Mac unless you ask for more. To have it everywhere, say:
 
 > Save my video style to my Claude account.
 
-Claude packs `style.json` and your own graphics as a small private plugin and saves it to your Claude account after your yes. Claude Code then brings it to every Mac where you sign in with that account, and never overwrites what you changed there. It is not public and in no repository. Some sentences you cut or put back are part of it. When your style has grown, Claude asks whether to save it again. On a Mac that is not yours, delete `~/.talk2reel` when you leave.
+Claude packs `style.json` and your own graphics as a small private plugin and saves it to your Claude account after your yes. Claude Code then brings it to every Mac where you sign in with that account, and never overwrites what you changed there. It is not public and in no repository. Some sentences you cut or put back are part of it. When your style has grown, Claude asks whether to save it again. On a Mac that is not yours, delete `~/.editlikeme` when you leave.
 
 It counts and keeps your sentences; there is no trained model behind it. From a long recording Claude first offers two or three moments that stand on their own, and you choose.
 
@@ -253,7 +253,7 @@ It counts and keeps your sentences; there is no trained model behind it. From a 
 | Loudness | own code | ITU-R BS.1770 meter and a limiter |
 | Choosing | Claude, by [SKILL.md](SKILL.md) and [FOOTAGE.md](FOOTAGE.md) | what goes, what matters, what is added |
 
-`Sources/EditCore` is the arithmetic without any video and has the unit tests. `Sources/talk2reel` is everything that touches a file. `graphics` holds the pages.
+`Sources/EditCore` is the arithmetic without any video and has the unit tests. `Sources/editlikeme` is everything that touches a file. `graphics` holds the pages.
 
 ## Measured
 
@@ -292,7 +292,7 @@ swiftc -O tests-video/clips.swift -o .build/tv/clips && swiftc -O tests-video/se
 - The sound is held in memory: keep the recordings of one video under 30 minutes together.
 - **What leaves your Mac:** with Claude, the text of what you said and small still pictures of the video go to Claude, because it chooses by them. The video and its sound do not. A search sends its words to Wikimedia and Openverse. Without Claude and without a search, nothing.
 
-Built by Çiğdem Gökdaş with Claude Code. Something broke? [Open an issue](https://github.com/cigdem-gokdas/talk2reel/issues) with the output of `check`.
+Built by Çiğdem Gökdaş with Claude Code. Something broke? [Open an issue](https://github.com/cigdem-gokdas/editlikeme-mac/issues) with the output of `check`.
 
 **Want to help?** [CONTRIBUTING.md](CONTRIBUTING.md) lists what nobody has tried yet, and what is missing.
 

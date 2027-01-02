@@ -1,10 +1,10 @@
 {
-  "name": "talk2reel",
+  "name": "editlikeme-mac",
   "description": "Videos, edited in your own style",
   "owner": { "name": "Çiğdem Gökdaş" },
   "plugins": [
     {
-      "name": "talk2reel",
+      "name": "editlikeme-mac",
       "source": "./",
       "description": "Edits your videos on your Mac in your own style: talks, vlogs, dance and more, for Reels, TikTok and YouTube."
     }

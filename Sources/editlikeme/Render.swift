@@ -222,7 +222,7 @@ private final class Supply: @unchecked Sendable {
 
     func run() async {
         await withCheckedContinuation { done in
-            input.requestMediaDataWhenReady(on: DispatchQueue(label: "talk2reel.supply")) { [self] in
+            input.requestMediaDataWhenReady(on: DispatchQueue(label: "editlikeme.supply")) { [self] in
                 while !over, input.isReadyForMoreMediaData {
                     if let buffer = next(), input.append(buffer) { continue }
                     over = true; input.markAsFinished(); done.resume()

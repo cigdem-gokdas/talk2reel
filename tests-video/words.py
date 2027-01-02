@@ -1,7 +1,7 @@
 """The short way through an edit: numbered sentences, changes in lines, plain text, notes, every picture, and the style for the person's account. Works on a copy."""
 import json, os, re, shutil, subprocess, sys, tempfile
-here = os.path.dirname(os.path.abspath(__file__)); tool = os.path.join(here, "..", ".build", "release", "talk2reel"); box = tempfile.mkdtemp(); p = lambda n: os.path.join(box, n)
-os.environ["TALK2REEL_STYLE"] = p("home/style.json"); bad = []
+here = os.path.dirname(os.path.abspath(__file__)); tool = os.path.join(here, "..", ".build", "release", "editlikeme"); box = tempfile.mkdtemp(); p = lambda n: os.path.join(box, n)
+os.environ["EDITLIKEME_STYLE"] = p("home/style.json"); bad = []
 def ok(what, good): print(("ok     " if good else "WRONG  ") + what); good or bad.append(what)
 def sh(*a, text=None):
     r = subprocess.run([tool, *a], capture_output=True, text=True, input=text); return r.returncode, r.stdout + r.stderr
@@ -29,7 +29,7 @@ c, o = sh("look", e); n = int(re.search(r"(\d+) pictures", o)[1]); pages = [l fo
 ok(f"{n} pictures on {len(pages)} pages for {long['items'][len(items) - 1]['end']:.0f} s, at most 2 s apart", n >= new["duration"] / 2 and all(os.path.exists(x) for x in pages))
 # The style on a second Mac: it arrives, it follows, and what was changed there stays.
 sh("say", "calm music"); os.makedirs(p("home/graphics")); open(p("home/graphics/bird.html"), "w").write("<!-- bird -->"); sh("account")
-def sync(): return subprocess.run(["sh", p("home/account/my-talk2reel-style/account.sh")], env=dict(os.environ, TALK2REEL_HOME=p("other")), capture_output=True, text=True).stdout
+def sync(): return subprocess.run(["sh", p("home/account/my-editlikeme-mac-style/account.sh")], env=dict(os.environ, EDITLIKEME_HOME=p("other")), capture_output=True, text=True).stdout
 same = lambda: open(p("home/style.json")).read() == open(p("other/style.json")).read()
 sync(); first = same() and os.path.exists(p("other/graphics/bird.html")); sh("say", "small captions"); sh("account"); sync(); ok("the style arrives on another Mac and follows", first and same())
 open(p("other/style.json"), "a").write("\n"); mine = open(p("other/style.json")).read(); sh("say", "no zoom"); sh("account"); o = sync(); ok("what was changed there is not overwritten", "Nothing was overwritten" in o and open(p("other/style.json")).read() == mine)

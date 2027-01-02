@@ -1,7 +1,7 @@
 """A cup is held up in a silence. Nobody says a word, but it must stay, and the silences where nothing happens must go."""
 import json, os, subprocess, sys
-os.environ["TALK2REEL_STYLE"] = "/nonexistent/style.json"
-here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, "..", ".build", "tv"); tool = os.path.join(here, "..", ".build", "release", "talk2reel")
+os.environ["EDITLIKEME_STYLE"] = "/nonexistent/style.json"
+here = os.path.dirname(os.path.abspath(__file__)); work = os.path.join(here, "..", ".build", "tv"); tool = os.path.join(here, "..", ".build", "release", "editlikeme")
 p = lambda e: os.path.join(work, "shown" + e)
 def sh(*a):
     r = subprocess.run(a, capture_output=True, text=True)

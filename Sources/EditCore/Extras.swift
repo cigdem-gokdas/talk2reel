@@ -141,7 +141,7 @@ extension Edit {
             if let n = s.take { if !takes.indices.contains(n - 1) { out.append("shot \"\(s.file)\": there is no take \(n)") } } else { range("shot", s.from, s.to) }
             one("place", s.place, Shot.places); one("at", s.at, Shot.heights); one("enter", s.enter, Shot.enters); one("motion", s.motion, Shot.motions)
             if !s.sound.isEmpty { one("sound", s.sound, soundNames) }
-            if s.file.contains("://") { out.append("shot \(s.from)-\(s.to): fetch the picture first with talk2reel get, a link cannot be shown") }
+            if s.file.contains("://") { out.append("shot \(s.from)-\(s.to): fetch the picture first with editlikeme get, a link cannot be shown") }
         }
         for t in transitions {
             one("transition", t.kind, Transition.around + Transition.after)

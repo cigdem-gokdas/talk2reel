@@ -23,7 +23,7 @@ private func fetch(_ address: String, _ query: [String: String]) async throws ->
 private func fetch(_ url: URL) async throws -> Data {
     guard url.scheme == "https" else { throw Failure("only https links are fetched") }
     var r = URLRequest(url: url, timeoutInterval: 60)
-    r.setValue("talk2reel/0.2", forHTTPHeaderField: "User-Agent")
+    r.setValue("editlikeme/0.2", forHTTPHeaderField: "User-Agent")
     let (data, answer) = try await URLSession(configuration: .ephemeral).data(for: r)
     let code = (answer as? HTTPURLResponse)?.statusCode ?? 0
     if code == 429 { throw Failure("\(url.host ?? "the site") says: enough for now. Try again later.") }
@@ -116,12 +116,12 @@ func find(_ words: String, music: Bool) async throws {
         let page = lastSearch.deletingLastPathComponent().appendingPathComponent("found.jpg")
         if !seen.isEmpty { try writeSheet(seen, to: page); print("\nSee them: \(page.path)" + (seen.count < all.count ? "  (only \(seen.map(\.1).joined(separator: ", ")) could be opened)" : "")) }
     }
-    print("\nFetch one with: talk2reel get <number> <video.edit.json>")
+    print("\nFetch one with: editlikeme get <number> <video.edit.json>")
 }
 
 /// Saves it in `me.assets` beside the edit and writes down whom to thank.
 func get(_ id: String, for edit: String) async throws {
-    guard let data = try? Data(contentsOf: lastSearch), let f = try JSONDecoder().decode([Found].self, from: data).first(where: { $0.id == id }) else { throw Failure("there is no result \(id), search first with talk2reel find") }
+    guard let data = try? Data(contentsOf: lastSearch), let f = try JSONDecoder().decode([Found].self, from: data).first(where: { $0.id == id }) else { throw Failure("there is no result \(id), search first with editlikeme find") }
     guard let url = URL(string: f.file) else { throw Failure("the link of \(id) is broken") }
     let content = try await fetch(url)
     // The first bytes say what it is, whatever the name claims.

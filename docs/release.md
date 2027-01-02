@@ -2,7 +2,7 @@ The finished skill for a Mac with an Apple chip and macOS 26 or later. Nothing h
 
 ```bash
 mkdir -p ~/.claude/skills
-curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/editlikeme-mac-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
 Then open Claude Code where your recordings are and say "Edit me.mov into a reel" or "Make a vlog of these clips", with a word about how you like it. The video never leaves your Mac; Claude reads its transcript and looks at small still pictures.
@@ -21,6 +21,6 @@ Not only talking any more: vlogs, dance, travel, food, sport, lessons, screen re
 - **Notes beside a video**, so that a new chat can go on with it.
 - **Your style on all your Macs**, through your own Claude account, only if you ask.
 
-If you have an older version, the same command puts the new one in its place. Your style in `~/.talk2reel` stays, and older edits still open.
+If you have an older version, the same command puts the new one in its place. Your style in `~/.editlikeme` stays, and older edits still open.
 
 **Experimental.** Measured on test videos and three conference talks. Dance and several cameras were only tried with recordings made for the test, and no iPhone recording has been tried yet.

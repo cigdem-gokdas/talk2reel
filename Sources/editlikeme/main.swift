@@ -3,53 +3,59 @@ import EditCore
 import Speech
 
 let help = """
-talk2reel - edits videos on this Mac, in the person's own style
+editlikeme - edits videos on this Mac, in the person's own style
 
 See and hear
-  talk2reel transcribe <video> [--language tr-TR] [--shape vertical|wide|square] [--out video.edit.json]
-  talk2reel gather <folder | clips and photos ...> [--music song.m4a] [--no-words] [--shape wide] [--out trip.edit.json]
-                                         several recordings, or one without speech: what is in each, second by second
-  talk2reel beats <song>                 tempo, and where the music opens up
-  talk2reel show <video.edit.json> [--from 300 --to 600]   every sentence with the numbers of its first and last word
-  talk2reel show <video.edit.json> --words 12-20           the numbers inside a sentence
-  talk2reel text <video.edit.json>       only what stays, as plain text
-  talk2reel sentences <video.edit.json>  how each sentence was said: louder, slower, faster
-  talk2reel look <video.edit.json | video> [--from 0] [--to 60] [--every 2] [--out page.jpg]
-                                         small pictures at even steps, on as many pages as it takes
-  talk2reel look <video.edit.json> --silences       every silence of a second or more, three pictures each
-  talk2reel look <trip.edit.json> [--clip 3]        pictures of all clips, or more of one. Then --from and --to are its seconds
+  editlikeme transcribe <video> [--language tr-TR] [--shape vertical|wide|square] [--out video.edit.json]
+  editlikeme gather <folder | clips and photos ...> [--music song.m4a] [--no-words] [--shape wide] [--out trip.edit.json]
+                                          several recordings, or one without speech: what is in each, second by second
+  editlikeme beats <song>                 tempo, and where the music opens up
+  editlikeme show <video.edit.json> [--from 300 --to 600]   every sentence with the numbers of its first and last word
+  editlikeme show <video.edit.json> --words 12-20           the numbers inside a sentence
+  editlikeme text <video.edit.json>       only what stays, as plain text
+  editlikeme sentences <video.edit.json>  how each sentence was said: louder, slower, faster
+  editlikeme look <video.edit.json | video> [--from 0] [--to 60] [--every 2] [--out page.jpg]
+                                          small pictures at even steps, on as many pages as it takes
+  editlikeme look <video.edit.json> --silences       every silence of a second or more, three pictures each
+  editlikeme look <trip.edit.json> [--clip 3]        pictures of all clips, or more of one. Then --from and --to are its seconds
 Decide
-  talk2reel change <video.edit.json>     what was decided so far, and the notes
-  talk2reel change <video.edit.json> cut 12-15 repeated     one change. With - instead, one on each line of the input:
-                                         cut, uncut, keep, unkeep 12-15 | fix 37 word | set captions=false
-                                         add shots {…} | replace takes 3 {…} | remove zooms 1 | takes […]
-  talk2reel note <video.edit.json> "<what was asked or decided>"     kept beside the video, for a later chat
+  editlikeme change <video.edit.json>     what was decided so far, and the notes
+  editlikeme change <video.edit.json> cut 12-15 repeated     one change. With - instead, one on each line of the input:
+                                          cut, uncut, keep, unkeep 12-15 | fix 37 word | set captions=false
+                                          add shots {…} | replace takes 3 {…} | remove zooms 1 | takes […]
+  editlikeme note <video.edit.json> "<what was asked or decided>"     kept beside the video, for a later chat
 Make
-  talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft] [--no-music]
-                                         --no-music: the same cuts, but the song is left for the app where it is posted
-  talk2reel version <video.edit.json> [--shape vertical|wide|square] [--from id] [--to id] [--out name.edit.json]
-                                         another video from the same recording: a moment of it, another shape, or both
-  talk2reel check <video.edit.json> <result.mp4>
-  talk2reel graphics                     the graphics that come along, with their words
-  talk2reel find picture|music <words>   free to use in a video, from Wikimedia Commons and Openverse
-  talk2reel get <number> <video.edit.json>
+  editlikeme render <video.edit.json> [--out video.reel.mp4] [--draft] [--no-music]
+                                          --no-music: the same cuts, but the song is left for the app where it is posted
+  editlikeme version <video.edit.json> [--shape vertical|wide|square] [--from id] [--to id] [--out name.edit.json]
+                                          another video from the same recording: a moment of it, another shape, or both
+  editlikeme check <video.edit.json> <result.mp4>
+  editlikeme graphics                     the graphics that come along, with their words
+  editlikeme find picture|music <words>   free to use in a video, from Wikimedia Commons and Openverse
+  editlikeme get <number> <video.edit.json>
 Style
-  talk2reel style                        what it knows about the person
-  talk2reel study <finished video> [--language tr-TR]      learn from a video they edited elsewhere
-  talk2reel say "<what they said>" [setting=value ...] [--shape wide]     a rule for all videos, or for one shape
-  talk2reel learn <video.edit.json>      what they changed since the first render
-  talk2reel forget <number of the rule | name of the video | all>
-  talk2reel skill [--out folder]         writes the style as a skill of their own
-  talk2reel account                      packs the style for the person's own Claude account, for their other Macs
+  editlikeme style                        what it knows about the person
+  editlikeme study <finished video> [--language tr-TR]      learn from a video they edited elsewhere
+  editlikeme say "<what they said>" [setting=value ...] [--shape wide]     a rule for all videos, or for one shape
+  editlikeme learn <video.edit.json>      what they changed since the first render
+  editlikeme forget <number of the rule | name of the video | all>
+  editlikeme skill [--out folder]         writes the style as a skill of their own
+  editlikeme account                      packs the style for the person's own Claude account, for their other Macs
 Other
-  talk2reel spans <video.edit.json>      the parts that stay, in seconds
-  talk2reel languages
+  editlikeme spans <video.edit.json>      the parts that stay, in seconds
+  editlikeme languages
 
-Made by Çiğdem Gökdaş, https://github.com/cigdem-gokdas/talk2reel, Apache 2.0
+Made by Çiğdem Gökdaş, https://github.com/cigdem-gokdas/editlikeme-mac, Apache 2.0
 """
 
 /// The person's style. It stays on this Mac.
-let styleFile = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TALK2REEL_STYLE"] ?? NSHomeDirectory() + "/.talk2reel/style.json")
+let styleFile: URL = {
+    if let asked = ProcessInfo.processInfo.environment["EDITLIKEME_STYLE"] { return URL(fileURLWithPath: asked) }
+    // Until 0.3.0 the tool was called talk2reel. What it learned under that name comes along; the old folder stays as it is.
+    let home = NSHomeDirectory() + "/.editlikeme", before = NSHomeDirectory() + "/.talk2reel"
+    if !FileManager.default.fileExists(atPath: home), FileManager.default.fileExists(atPath: before + "/style.json") { try? FileManager.default.copyItem(atPath: before, toPath: home) }
+    return URL(fileURLWithPath: home + "/style.json")
+}()
 func loadStyle() throws -> Style {
     guard FileManager.default.fileExists(atPath: styleFile.path) else { return Style() }
     do { return try JSONDecoder().decode(Style.self, from: Data(contentsOf: styleFile)) }
@@ -203,7 +209,7 @@ func lasting(_ style: Style) throws {
     try FileManager.default.createDirectory(at: styleFile.deletingLastPathComponent(), withIntermediateDirectories: true)
     try save(style, styleFile)
     // A skill written earlier keeps up by itself.
-    if ProcessInfo.processInfo.environment["TALK2REEL_STYLE"] == nil, FileManager.default.fileExists(atPath: ownSkill.path) { try writeSkill(style, ownSkill) }
+    if ProcessInfo.processInfo.environment["EDITLIKEME_STYLE"] == nil, FileManager.default.fileExists(atPath: ownSkill.path) { try writeSkill(style, ownSkill) }
 }
 let ownSkill = URL(fileURLWithPath: NSHomeDirectory() + "/.claude/skills/my-video-style")
 /// Everything known about the person, with rules an older version kept in a file of its own.
@@ -214,19 +220,19 @@ func told(_ style: Style) -> String {
 
 /// The style as a skill of its own, which can be read, changed, moved to another Mac or given away.
 func writeSkill(_ style: Style, _ folder: URL) throws {
-    let page = folder.appendingPathComponent("SKILL.md"), mark = "<!-- written by talk2reel -->"
-    if let there = try? String(contentsOf: page, encoding: .utf8), !there.contains(mark) { throw Failure("\(page.path) is not from talk2reel, choose another folder with --out") }
+    let page = folder.appendingPathComponent("SKILL.md"), mark = "<!-- written by editlikeme -->"
+    if let there = try? String(contentsOf: page, encoding: .utf8), !there.contains(mark), !there.contains("<!-- written by talk2reel -->") { throw Failure("\(page.path) is not from editlikeme, choose another folder with --out") }
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try """
     ---
     name: \(folder.lastPathComponent)
-    description: The user's own video style, learned from their videos, words and corrections. Use together with talk2reel whenever a video of theirs is edited, cut, captioned or made into a Reel, Short or TikTok.
+    description: The user's own video style, learned from their videos, words and corrections. Use together with editlikeme whenever a video of theirs is edited, cut, captioned or made into a Reel, Short or TikTok.
     ---
     \(mark)
 
     # How this person's videos look
 
-    Edit with the talk2reel skill and follow this page. Where it says nothing, decide yourself. On another Mac, copy `style.json` from this folder to `~/.talk2reel/style.json` first, if there is none yet.
+    Edit with the editlikeme skill and follow this page. Where it says nothing, decide yourself. On another Mac, copy `style.json` from this folder to `~/.editlikeme/style.json` first, if there is none yet.
 
     ```
     \(told(style))
@@ -391,7 +397,7 @@ do {
         if what == "all" { style = Style() }
         else if let n = Int(what), style.rules.indices.contains(n - 1) { style.rules.remove(at: n - 1) }
         else if style.examples.contains(where: { $0.name == what }) { style.examples.removeAll { $0.name == what } }
-        else { throw Failure("nothing is called \(what). See: talk2reel style") }
+        else { throw Failure("nothing is called \(what). See: editlikeme style") }
         try lasting(style)
         print(style.summary())
     case "skill":
@@ -461,7 +467,7 @@ do {
         print("\nOne of your own: any .html page beside the edit. Copy from \(g.path)")
     case "find":
         let kind = try path(1), query = words.dropFirst(2).joined(separator: " ")
-        guard ["picture", "music"].contains(kind), !query.isEmpty else { throw Failure("talk2reel find picture|music <words>") }
+        guard ["picture", "music"].contains(kind), !query.isEmpty else { throw Failure("editlikeme find picture|music <words>") }
         try await find(query, music: kind == "music")
     case "get": try await get(try path(1), for: try path(2))
     case "style": print(told(try loadStyle()))
@@ -477,4 +483,4 @@ do {
     default: print(help)
     }
     try? FileManager.default.removeItem(at: Photos.desk)
-} catch { try? FileManager.default.removeItem(at: Photos.desk); note("talk2reel: \(error)"); exit(1) }
+} catch { try? FileManager.default.removeItem(at: Photos.desk); note("editlikeme: \(error)"); exit(1) }

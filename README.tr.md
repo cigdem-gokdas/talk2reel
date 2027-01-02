@@ -2,10 +2,10 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="art/tr/hero-mobile-dark.svg">
     <source media="(max-width: 600px)" srcset="art/tr/hero-mobile-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="art/tr/hero-dark.svg">
-    <img src="art/tr/hero-light.svg" width="860" alt="talk2reel. Kliplerini ver, sevdiğin gibi kurgulanmış videonu al. Kurgu Mac&#x27;inde, yalnız Apple&#x27;ın kendi çatılarıyla yapılır. Ses çubuklarının arasındaki boşluklar kapanıyor, yanda bir telefonda altyazıyla konuşan biri var.">
+    <img src="art/tr/hero-light.svg" width="860" alt="editlikeme-mac. Kliplerini ver, sevdiğin gibi kurgulanmış videonu al. Kurgu Mac&#x27;inde, yalnız Apple&#x27;ın kendi çatılarıyla yapılır. Ses çubuklarının arasındaki boşluklar kapanıyor, yanda bir telefonda altyazıyla konuşan biri var.">
 </picture>
 
-# talk2reel
+# editlikeme-mac
 
 [English](README.md)
 
@@ -38,15 +38,15 @@ Solda kayıt, sağda tek bir sonuçtan dört an: altyazı, yerin adı geçerken 
 
 ```bash
 mkdir -p ~/.claude/skills
-curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-Bu, [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla.
+Dosya ve içindeki klasör, sonraki sürüme kadar eski adı, talk2reel'i taşıyor. Bu, [Releases](https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla.
 
 Ya da eklenti olarak. Claude Code'da:
 
 ```
-/plugin install talk2reel --marketplace cigdem-gokdas/talk2reel
+/plugin install editlikeme-mac --marketplace cigdem-gokdas/editlikeme-mac
 ```
 
 Eklenti hazır aracı değil kodu getirir; bu yüzden aynı komut satırı araçlarını ister ve ilk çalıştırmada kendini derler. İki yoldan birini seç, ikisini birden kurma.
@@ -72,19 +72,19 @@ Klonlanan kopya ilk çalıştırmada aracı derler, yaklaşık 20 saniye. Bir di
 Claude olmadan:
 
 ```bash
-cd ~/.claude/skills/talk2reel
-bin/talk2reel transcribe ~/Movies/me.mov --language tr-TR    # me.edit.json yazar, dökümü gösterir
-bin/talk2reel render ~/Movies/me.edit.json                   # me.reel.mp4 yazar
-bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
+cd ~/.claude/skills/editlikeme-mac
+bin/editlikeme transcribe ~/Movies/me.mov --language tr-TR    # me.edit.json yazar, dökümü gösterir
+bin/editlikeme render ~/Movies/me.edit.json                   # me.reel.mp4 yazar
+bin/editlikeme check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
 Kesimler, görseller, geçişler ve müzik tek dosyada, `me.edit.json` içinde. Elle ya da kısa satırlarla değiştirip yeniden işleyebilirsin:
 
 ```bash
-bin/talk2reel show me.edit.json                       # numaralı cümleler
-bin/talk2reel change me.edit.json cut 12-15 repeated  # uncut, keep, fix, set, add, replace, remove da var
-bin/talk2reel text me.edit.json                       # yalnız kalan söz, okumak için
-bin/talk2reel note me.edit.json "köpek kalsın"        # me.notes.md'de durur, sonraki sohbet oradan sürer
+bin/editlikeme show me.edit.json                       # numaralı cümleler
+bin/editlikeme change me.edit.json cut 12-15 repeated  # uncut, keep, fix, set, add, replace, remove da var
+bin/editlikeme text me.edit.json                       # yalnız kalan söz, okumak için
+bin/editlikeme note me.edit.json "köpek kalsın"        # me.notes.md'de durur, sonraki sohbet oradan sürer
 ```
 
 Claude da böyle çalışır; her kelimenin saniyesini tutan dosyayı okuması gerekmez: 3 dakikalık konuşmada o dosya 46.000, numaralı cümleler 4.200 karakter. Bütün cümleleri ve en geç iki saniyede bir kareyi görür; o bakmadan hiçbir şey elenmez.
@@ -109,8 +109,8 @@ Tek kurgu, iki biçim: Reels, yatay videonun içinden `version` ile alındı. Ya
 ## Çok klip, müzik, konuşmasız görüntü
 
 ```bash
-bin/talk2reel gather ~/Movies/dans --music ~/Movies/song.m4a --no-words    # dans.edit.json yazar
-bin/talk2reel look ~/Movies/dans/dans.edit.json                            # her klipten kareler
+bin/editlikeme gather ~/Movies/dans --music ~/Movies/song.m4a --no-words    # dans.edit.json yazar
+bin/editlikeme look ~/Movies/dans/dans.edit.json                            # her klipten kareler
 ```
 
 `gather` saniye saniye ne kadar hareket ve ses olduğunu söyler, konuşulanı yazıya döker, şarkının hızını ve açıldığı yeri bulur. Claude karelere bakar ve parçaları (`takes`) sırayla yazar:
@@ -129,27 +129,27 @@ bin/talk2reel look ~/Movies/dans/dans.edit.json                            # her
 ## Görsel, grafik, müzik
 
 ```bash
-bin/talk2reel find picture Galata Tower            # serbestçe kullanılabilenler, önizleme sayfasıyla
-bin/talk2reel find music calm piano
-bin/talk2reel get 3 ~/Movies/me.edit.json          # me.assets klasörüne, yapanın adıyla
-bin/talk2reel graphics                             # title, number, list, compare, quote, bars
+bin/editlikeme find picture Galata Tower            # serbestçe kullanılabilenler, önizleme sayfasıyla
+bin/editlikeme find music calm piano
+bin/editlikeme get 3 ~/Movies/me.edit.json          # me.assets klasörüne, yapanın adıyla
+bin/editlikeme graphics                             # title, number, list, compare, quote, bars
 ```
 
 Aramalar Wikimedia Commons ve Openverse'e gider; yalnız kamu malı, CC0 ve CC BY olanlar gösterilir. Paylaşırken kimin adını yazman gerektiğini `render` söyler. Kendi fotoğrafın ve klibin de aynı şekilde eklenir.
 
 Grafikler koddur, görsel üreten bir yapay zekâ yok: Claude senin cümlen için `draw(t, d)` işlevi olan bir .html sayfası yazar, araç onu internetsiz, kare kare çizer. Hazır gelen altı grafik düz bir sayı ya da liste içindir.
 
-Şablona değil sana benzesin diye renkler kendi kaydındaki küçük ve canlı bir şeyden gelir, yazı kutusuz, görüntünün üstünde durur, tuttuğun grafik de senin olarak `~/.talk2reel/graphics` klasörüne kaydedilip yeniden kullanılır.
+Şablona değil sana benzesin diye renkler kendi kaydındaki küçük ve canlı bir şeyden gelir, yazı kutusuz, görüntünün üstünde durur, tuttuğun grafik de senin olarak `~/.editlikeme/graphics` klasörüne kaydedilip yeniden kullanılır.
 
 ## Senin tarzın
 
 | Sen | O ne öğrenir |
 |---|---|
-| söylersin: "altyazı istemem" | hemen. `bin/talk2reel say "altyazı istemem" captions=false` |
-| bitmiş bir videonu gösterirsin | hemen: biçim, tempo, müziğin vuruşuna göre kesilip kesilmediği, altyazı ve yeri, sessizlikler, ses düzeyi. `bin/talk2reel study eski.mp4` |
-| sonucu düzeltirsin | ikinci seferde: altyazının görünüşü, duraklar, adların yazılışı, geri koyduğun kesimler; hangi geçişi, grafiği, sesi tuttuğun, sildiğin ya da istediğin; parçaların ne kadar sürdüğü, hangi görüntüyü çıkardığın. `bin/talk2reel learn ~/Movies/me.edit.json` |
+| söylersin: "altyazı istemem" | hemen. `bin/editlikeme say "altyazı istemem" captions=false` |
+| bitmiş bir videonu gösterirsin | hemen: biçim, tempo, müziğin vuruşuna göre kesilip kesilmediği, altyazı ve yeri, sessizlikler, ses düzeyi. `bin/editlikeme study eski.mp4` |
+| sonucu düzeltirsin | ikinci seferde: altyazının görünüşü, duraklar, adların yazılışı, geri koyduğun kesimler; hangi geçişi, grafiği, sesi tuttuğun, sildiğin ya da istediğin; parçaların ne kadar sürdüğü, hangi görüntüyü çıkardığın. `bin/editlikeme learn ~/Movies/me.edit.json` |
 
-Söylediğin gösterdiğinden, sonradan iki kez düzelttiğin ikisinden de güçlüdür. `bin/talk2reel style` hepsini gösterir, `forget` birini ya da tümünü siler. Mac'indeki `~/.talk2reel/style.json` dosyasında durur. `bin/talk2reel skill` bunu sana ait bir Claude skill'i olarak yazar: `my-video-style`.
+Söylediğin gösterdiğinden, sonradan iki kez düzelttiğin ikisinden de güçlüdür. `bin/editlikeme style` hepsini gösterir, `forget` birini ya da tümünü siler. Mac'indeki `~/.editlikeme/style.json` dosyasında durur. `bin/editlikeme skill` bunu sana ait bir Claude skill'i olarak yazar: `my-video-style`.
 
 ### Aynı tarz bütün Mac'lerinde
 
@@ -157,7 +157,7 @@ Tarzın sen istemedikçe tek Mac'te kalır. Her yerde olsun istersen:
 
 > Video tarzımı Claude hesabıma kaydet.
 
-Claude `style.json` dosyasını ve kendi grafiklerini küçük, özel bir eklenti olarak paketler ve onayınla Claude hesabına kaydeder. Claude Code onu aynı hesapla giriş yaptığın her Mac'e getirir, orada değiştirdiğinin üstüne yazmaz. Herkese açık değildir, hiçbir depoda durmaz. Kestiğin ya da geri koyduğun bazı cümleler içindedir. Tarzın büyüyünce Claude yeniden kaydetmek isteyip istemediğini sorar. Senin olmayan bir Mac'ten ayrılırken `~/.talk2reel` klasörünü sil.
+Claude `style.json` dosyasını ve kendi grafiklerini küçük, özel bir eklenti olarak paketler ve onayınla Claude hesabına kaydeder. Claude Code onu aynı hesapla giriş yaptığın her Mac'e getirir, orada değiştirdiğinin üstüne yazmaz. Herkese açık değildir, hiçbir depoda durmaz. Kestiğin ya da geri koyduğun bazı cümleler içindedir. Tarzın büyüyünce Claude yeniden kaydetmek isteyip istemediğini sorar. Senin olmayan bir Mac'ten ayrılırken `~/.editlikeme` klasörünü sil.
 
 Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı önerir, sen seçersin.
 
@@ -196,7 +196,7 @@ Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kay
 - Ücretsiz aramaların sınırı var: Openverse anahtarsız günde on arama verir, Commons bazen meşguldür.
 - **Mac'inden ne çıkar:** Claude ile kullanırsan söylediklerinin metni ve videodan küçük durağan kareler Claude'a gider, çünkü onlara bakarak seçer. Videonun kendisi ve ses gitmez. Arama yaparsan aradığın kelimeler Wikimedia ve Openverse'e gider.
 
-Çiğdem Gökdaş, Claude Code ile yaptı. Bozulan bir şey olursa `check` çıktısıyla [issue aç](https://github.com/cigdem-gokdas/talk2reel/issues).
+Çiğdem Gökdaş, Claude Code ile yaptı. Bozulan bir şey olursa `check` çıktısıyla [issue aç](https://github.com/cigdem-gokdas/editlikeme-mac/issues).
 
 [Apache 2.0](LICENSE): kullanabilir, değiştirebilir, onunla yaptığını satabilirsin. Kodu bir fork'ta ya da kendi ürününün içinde dağıtırsan adımın ve bu adresin yazdığı [NOTICE](NOTICE) dosyası onunla kalmalı. Kurguladığın videolarda ad geçmesi gerekmez.
 

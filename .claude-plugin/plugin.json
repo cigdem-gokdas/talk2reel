@@ -1,10 +1,10 @@
 {
-  "name": "talk2reel",
+  "name": "editlikeme-mac",
   "version": "0.3.0",
   "description": "Edits your videos on your Mac in your own style, and learns that style as you go. Talks, vlogs, dance, travel and more, from one recording or many clips, upright or wide, with Apple's own frameworks only.",
   "author": { "name": "Çiğdem Gökdaş", "url": "https://github.com/cigdem-gokdas" },
-  "homepage": "https://github.com/cigdem-gokdas/talk2reel",
-  "repository": "https://github.com/cigdem-gokdas/talk2reel",
+  "homepage": "https://github.com/cigdem-gokdas/editlikeme-mac",
+  "repository": "https://github.com/cigdem-gokdas/editlikeme-mac",
   "license": "Apache-2.0",
   "keywords": ["video", "video-editing", "reels", "youtube", "captions", "macos", "swift"]
 }

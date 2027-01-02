@@ -1,6 +1,6 @@
 # Several clips, music, and footage without words
 
-Part of the [talk2reel](SKILL.md) skill. Read this when there is more than one clip, when there are photos, or when nobody talks: dance, vlog, travel, food, sport, products, events, games, screen recordings. What `SKILL.md` says about style, learning and honesty holds here too.
+Part of the [editlikeme-mac](SKILL.md) skill. Read this when there is more than one clip, when there are photos, or when nobody talks: dance, vlog, travel, food, sport, products, events, games, screen recordings. What `SKILL.md` says about style, learning and honesty holds here too.
 
 With one person talking to one camera the words decide. Here the picture does, and **you have to look**. The numbers only tell you where.
 

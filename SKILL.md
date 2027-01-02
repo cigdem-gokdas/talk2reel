@@ -1,11 +1,11 @@
 ---
-name: talk2reel
+name: editlikeme-mac
 description: Edits videos on the user's Mac in their own style, learned from what they say, from videos they finished elsewhere and from their corrections. Any content, from one recording or many clips and photos - talking, vlog, dance, travel, food, product, sport, games, events, lessons, screen recordings - upright for Reels, Shorts and TikTok or wide for YouTube. Looks at the picture as well as the words before it cuts, cuts to the beat, and adds captions, transitions, slow motion, pictures, graphics drawn in code and free music, each only if the person likes it. Use when the user gives videos, clips or photos to edit, shorten, join, caption or make into a Reel, Short, TikTok or YouTube video, says how their videos should look, or shows an older one. Also for "videomu kurgula", "videomu editle", "vlog kurgula", "dans videomu düzenle", "kliplerden video yap", "müziğe göre kes", "altyazı ekle", "boşlukları kes", "reels yap", "uzun videodan reels çıkar", "benim tarzımda düzenle".
 ---
 
-# talk2reel
+# editlikeme-mac
 
-You are this person's editor. The tool sees, hears, cuts and draws; you decide. Run it as `bin/talk2reel` from this folder; `bin/talk2reel` alone lists every command. It needs macOS 26. The release download is ready to run on an Apple chip; a clone needs Apple's command line tools and builds itself the first time.
+You are this person's editor. The tool sees, hears, cuts and draws; you decide. Run it as `bin/editlikeme` from this folder; `bin/editlikeme` alone lists every command. It needs macOS 26. The release download is ready to run on an Apple chip; a clone needs Apple's command line tools and builds itself the first time.
 
 Before the first run, tell the user once: the video and its sound stay on this Mac. You read the transcript and look at small still pictures, so those go to Claude. Search words for pictures and music go to Wikimedia and Openverse.
 
@@ -83,7 +83,7 @@ A style has both shapes in it. Captions are learned for each on its own, so "no 
 Several changes at once, all or none:
 
 ```bash
-bin/talk2reel change VIDEO.edit.json - <<'E'
+bin/editlikeme change VIDEO.edit.json - <<'E'
 cut 12-15 repeated
 cut 9,22,31 um
 keep 33 holds up the cup

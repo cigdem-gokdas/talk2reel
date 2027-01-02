@@ -103,7 +103,7 @@ func graphic(_ name: String) -> URL? {
         let set = WKWebViewConfiguration()
         set.websiteDataStore = .nonPersistent()
         let rules = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}}]"#
-        if let list = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "talk2reel-offline", encodedContentRuleList: rules) { set.userContentController.add(list) }
+        if let list = try await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "editlikeme-offline", encodedContentRuleList: rules) { set.userContentController.add(list) }
         func json(_ v: Any) -> String { String(data: try! JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed]), encoding: .utf8)! }
         let font = settings.captionFont.isEmpty ? "ui-rounded, system-ui" : "'\(settings.captionFont.replacingOccurrences(of: "'", with: ""))', ui-rounded, system-ui"
         let start = "window.data = \(json(shot.data)); window.place = \(json(shot.place)); window.at = \(json(shot.at)); window.wide = \(json(settings.shape == .wide)); window.corner = \(json(settings.corner)); window.bare = \(json(!settings.plate)); window.free = \(json([free.minX, size.height - free.maxY, free.width, free.height].map { Double($0) })); { const s = document.documentElement.style; " + [("paper", settings.paper), ("ink", settings.ink), ("accent", settings.accent), ("font", font)]

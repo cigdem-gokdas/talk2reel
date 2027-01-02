@@ -62,7 +62,7 @@ final class Stage: @unchecked Sendable {
             case .graphic:
                 let url: URL
                 if (s.file as NSString).pathExtension.isEmpty {
-                    guard let g = graphic(s.file) else { throw Failure("there is no graphic called \"\(s.file)\". See: talk2reel graphics") }
+                    guard let g = graphic(s.file) else { throw Failure("there is no graphic called \"\(s.file)\". See: editlikeme graphics") }
                     url = g
                 } else { url = try locate(s.file, folder) }
                 let out = desk.appendingPathComponent("graphic-\(n).mov")

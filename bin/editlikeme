@@ -1,13 +1,13 @@
 #!/bin/sh
-# Runs talk2reel. A clone builds it the first time.
+# Runs editlikeme. A clone builds it the first time.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 major=$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)
 if [ "${major:-0}" -lt 26 ]; then
-  echo "talk2reel needs macOS 26 or later, for Apple's speech model. This is ${major:-not a Mac}." >&2; exit 1
+  echo "editlikeme needs macOS 26 or later, for Apple's speech model. This is ${major:-not a Mac}. For Windows and Linux: https://github.com/cigdem-gokdas/editlikeme-windows" >&2; exit 1
 fi
 # A release brings the finished tool, so nothing has to be built.
-ready="$here/libexec/talk2reel"
+ready="$here/libexec/editlikeme"
 if [ -x "$ready" ]; then
   if [ "$(uname -m)" != arm64 ]; then
     echo "This download is for a Mac with an Apple chip. On an Intel Mac clone the repository instead." >&2; exit 1
@@ -15,11 +15,11 @@ if [ -x "$ready" ]; then
   exec "$ready" "$@"
 fi
 if ! xcrun --find swift >/dev/null 2>&1; then
-  echo "talk2reel needs Apple's command line tools. Install them with: xcode-select --install. Or take the finished skill, which needs no building: https://github.com/cigdem-gokdas/talk2reel/releases/latest" >&2; exit 1
+  echo "editlikeme needs Apple's command line tools. Install them with: xcode-select --install. Or take the finished skill, which needs no building: https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest" >&2; exit 1
 fi
-tool="$here/.build/release/talk2reel"
+tool="$here/.build/release/editlikeme"
 if [ ! -x "$tool" ] || [ -n "$(find "$here/Sources" "$here/Package.swift" -newer "$tool" -print -quit)" ]; then
-  echo "Building talk2reel..." >&2
+  echo "Building editlikeme..." >&2
   swift build -c release --package-path "$here" >"$here/.build.log" 2>&1 || { tail -20 "$here/.build.log" >&2; exit 1; }
   touch "$tool"
 fi
