@@ -15,7 +15,7 @@ if [ -x "$ready" ]; then
   exec "$ready" "$@"
 fi
 if ! xcrun --find swift >/dev/null 2>&1; then
-  echo "talk2reel needs Apple's command line tools. Install them with: xcode-select --install" >&2; exit 1
+  echo "talk2reel needs Apple's command line tools. Install them with: xcode-select --install. Or take the finished skill, which needs no building: https://github.com/cigdem-gokdas/talk2reel/releases/latest" >&2; exit 1
 fi
 tool="$here/.build/release/talk2reel"
 if [ ! -x "$tool" ] || [ -n "$(find "$here/Sources" "$here/Package.swift" -newer "$tool" -print -quit)" ]; then

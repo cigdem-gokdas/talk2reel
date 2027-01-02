@@ -1,0 +1,10 @@
+{
+  "name": "talk2reel",
+  "version": "0.2.0",
+  "description": "Edits talking videos on your Mac in your own style, and learns that style as you go. Upright Reels and wide YouTube videos, with Apple's own frameworks only.",
+  "author": { "name": "Çiğdem Gökdaş", "url": "https://github.com/cigdem-gokdas" },
+  "homepage": "https://github.com/cigdem-gokdas/talk2reel",
+  "repository": "https://github.com/cigdem-gokdas/talk2reel",
+  "license": "Apache-2.0",
+  "keywords": ["video", "video-editing", "reels", "youtube", "captions", "macos", "swift"]
+}

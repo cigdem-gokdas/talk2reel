@@ -36,6 +36,14 @@ curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk
 
 That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
 
+Or as a plugin. In Claude Code:
+
+```
+/plugin install talk2reel --marketplace cigdem-gokdas/talk2reel
+```
+
+The plugin brings the code, not the finished tool, so it needs the same command line tools and builds itself the first time. Take one of the two ways, not both.
+
 Then open Claude Code where your recording is and say:
 
 > Edit me.mov into a reel. I speak Turkish. No captions, quick transitions, calm music.

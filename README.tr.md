@@ -36,6 +36,14 @@ curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk
 
 Bu, [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla.
 
+Ya da eklenti olarak. Claude Code'da:
+
+```
+/plugin install talk2reel --marketplace cigdem-gokdas/talk2reel
+```
+
+Eklenti hazır aracı değil kodu getirir; bu yüzden aynı komut satırı araçlarını ister ve ilk çalıştırmada kendini derler. İki yoldan birini seç, ikisini birden kurma.
+
 Sonra kaydının olduğu klasörde Claude Code'u aç ve yaz:
 
 > me.mov videomu kurgula, reels yap. Altyazı istemiyorum, geçişler hızlı, müzik sakin olsun.
