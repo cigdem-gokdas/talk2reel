@@ -5,6 +5,12 @@ public struct Span: Equatable, Sendable {
     public var end: Double
     public init(_ start: Double, _ end: Double) { self.start = start; self.end = end }
     public var length: Double { end - start }
+    public var speed = 1.0
+    public var volume = 1.0
+    /// Number of the take it belongs to.
+    public var take: Int?
+    /// Seconds in the result.
+    public var out: Double { length / speed }
 }
 
 /// Fits the recogniser's rough word times to the real sound, and adds the sounds it skipped.
@@ -54,6 +60,20 @@ public func withSilences(_ items: [Item], duration: Double) -> [Item] {
         at = max(at, next.end)
     }
     out.sort { $0.start < $1.start }
+    for i in out.indices { out[i].id = i + 1 }
+    return out
+}
+
+/// The same for several recordings. One in which nobody talks has no silences, it is chosen by eye.
+public func withSilences(_ items: [Item], in recordings: [Recording]) -> [Item] {
+    var out: [Item] = []
+    for r in recordings {
+        var mine = items.filter { ($0.start + $0.end) / 2 >= r.start && ($0.start + $0.end) / 2 < r.start + r.length }
+        for i in mine.indices { mine[i].start = max(0, mine[i].start - r.start); mine[i].end = min(r.length, mine[i].end - r.start) }
+        if mine.contains(where: { $0.kind == .word }) { mine = withSilences(mine, duration: r.length) }
+        for i in mine.indices { mine[i].start += r.start; mine[i].end += r.start }
+        out += mine
+    }
     for i in out.indices { out[i].id = i + 1 }
     return out
 }
@@ -118,8 +138,8 @@ public func keepSpans(_ edit: Edit, _ env: Envelope) -> [Span] {
 public func outputTime(_ t: Double, _ spans: [Span]) -> Double? {
     var before = 0.0
     for s in spans {
-        if t >= s.start && t <= s.end { return before + t - s.start }
-        before += s.length
+        if t >= s.start && t <= s.end { return before + (t - s.start) / s.speed }
+        before += s.out
     }
     return nil
 }
@@ -147,18 +167,20 @@ public func captions(_ edit: Edit, _ spans: [Span]) -> [Caption] {
     var out: [Caption] = []
     var line: [Caption.Word] = []
     func close() { if !line.isEmpty { out.append(Caption(words: line, end: line.last!.end)); line = [] } }
+    let begin = spans.map(\.start).min() ?? 0
     var before = -1
     for (n, item) in edit.items.filter({ $0.kind != .quiet }).enumerated() where item.kind == .word && !edit.isCut(item) {
-        guard let a = outputTime(min(max(item.start, spans.first?.start ?? 0), item.end), spans) ?? outputTime((item.start + item.end) / 2, spans) else { continue }
+        guard let a = outputTime(min(max(item.start, begin), item.end), spans) ?? outputTime((item.start + item.end) / 2, spans) else { continue }
         let b = outputTime(item.end, spans) ?? a + (item.end - item.start)
         let text = edit.text(item).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { continue }
         let sentence = line.last.map { ".?!".contains($0.text.last!) } ?? false
-        if line.count >= edit.settings.captionWords || sentence || (before >= 0 && n != before + 1) || (line.last.map { a - $0.end > 0.3 } ?? false) { close() }
+        if line.count >= edit.settings.captionWords || sentence || (before >= 0 && n != before + 1) || (line.last.map { a - $0.end > 0.3 || a < $0.start } ?? false) { close() }
         line.append(.init(text: text, start: a, end: max(b, a + 0.05)))
         before = n
     }
     close()
+    out.sort { $0.start < $1.start }   // takes may come in another order than they were said
     // Stay on screen until the next line, at most half a second longer.
     for i in out.indices { out[i].end = min(out[i].end + 0.5, i + 1 < out.count ? out[i + 1].start : .infinity) }
     return out

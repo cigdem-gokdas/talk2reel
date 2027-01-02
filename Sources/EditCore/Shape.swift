@@ -95,7 +95,7 @@ extension Edit {
     }
     /// What YouTube does not accept: then it shows no chapters at all.
     public func chapterProblems(_ spans: [Span]) -> [String] {
-        let t = chapterTimes(spans), end = spans.reduce(0) { $0 + $1.length }
+        let t = chapterTimes(spans), end = spans.reduce(0) { $0 + $1.out }
         if t.isEmpty { return [] }
         var out: [String] = []
         if t.count < 3 { out.append("YouTube wants at least three chapters") }

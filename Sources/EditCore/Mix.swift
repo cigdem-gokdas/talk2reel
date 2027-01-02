@@ -2,8 +2,9 @@ import Foundation
 
 extension Sound {
     /// Lays music under the voice: quieter while someone talks, looped when it is short, faded at both ends.
+    /// `hard`: it starts at once, so the first beat is heard.
     /// `voice` is the loudness of the voice alone, when other music lies there already.
-    public mutating func add(_ music: Sound, _ m: Music, in window: Span, speech: [Span], voice: Double? = nil) {
+    public mutating func add(_ music: Sound, _ m: Music, in window: Span, speech: [Span], voice: Double? = nil, hard: Bool = false) {
         let first = Int(m.start * Double(Sound.rate)), a = max(0, Int(window.start * Double(Sound.rate))), b = min(frames, Int(window.end * Double(Sound.rate)))
         guard b > a, music.frames - first > Sound.rate / 2 else { return }
         let piece = Sound(Array(music.samples[(2 * max(0, first))...]))
@@ -25,7 +26,7 @@ extension Sound {
         for k in 0..<(b - a) {
             let wanted = talk[k / 480] ? 0 : m.lift
             lift += max(-40 / Double(Sound.rate), min(12 / Double(Sound.rate), wanted - lift))   // down fast, up slowly
-            let edge = min(1, Double(k) / (0.4 * Double(Sound.rate)), Double(b - a - k) / (1.5 * Double(Sound.rate)))
+            let edge = min(1, Double(k) / ((hard ? 0.01 : 0.4) * Double(Sound.rate)), Double(b - a - k) / (1.5 * Double(Sound.rate)))
             let gain = Float(pow(10, (base + lift) / 20) * edge)
             let p = k % turn, over = k >= turn && p < cross
             let w = over ? Float(p) / Float(cross) : 1

@@ -4,62 +4,73 @@ import CoreImage
 import EditCore
 import Vision
 
-/// Follows the largest face, or the middle of the picture when there is none.
+/// Follows the largest face. Where there is none: the person, then what catches the eye, then the middle.
 struct FaceTrack {
     var points: [(time: Double, x: Double, y: Double, high: Double)] = []
+    /// Bodies and things, where no face is seen.
+    var others: [(time: Double, x: Double, y: Double, high: Double)] = []
 
-    init(_ asset: AVAsset, _ spans: [Span]) async throws {
-        let maker = AVAssetImageGenerator(asset: asset)
-        maker.appliesPreferredTrackTransform = true
-        maker.maximumSize = CGSize(width: 960, height: 960)
-        maker.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 10)
-        maker.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
-        let times = spans.flatMap { s in stride(from: s.start + 0.05, to: s.end, by: 0.3).map { CMTime(seconds: $0, preferredTimescale: 600) } }
-        for await result in maker.images(for: times) {
-            guard case .success(_, let image, let real) = result else { continue }
-            let request = VNDetectFaceRectanglesRequest()
-            try? VNImageRequestHandler(cgImage: image).perform([request])
-            if let face = request.results?.max(by: { $0.boundingBox.height < $1.boundingBox.height }) {
-                points.append((real.seconds, face.boundingBox.midX, face.boundingBox.midY, face.boundingBox.height))
+    init(_ footage: Footage, _ spans: [Span]) async throws {
+        let times = spans.flatMap { s in Array(stride(from: s.start + 0.05, to: s.end, by: 0.3)) }
+        for part in stride(from: 0, to: times.count, by: 200) {
+            for (time, image) in await footage.pictures(Array(times[part..<min(times.count, part + 200)]), longest: 960, near: 0.1) {
+                let request = VNDetectFaceRectanglesRequest()
+                try? VNImageRequestHandler(cgImage: image).perform([request])
+                if let face = request.results?.max(by: { $0.boundingBox.height < $1.boundingBox.height }) {
+                    points.append((time, face.boundingBox.midX, face.boundingBox.midY, face.boundingBox.height)); continue
+                }
+                let body = VNDetectHumanRectanglesRequest(), eye = VNGenerateAttentionBasedSaliencyImageRequest()
+                body.upperBodyOnly = false
+                try? VNImageRequestHandler(cgImage: image).perform([body])
+                if let b = body.results?.max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }), b.boundingBox.height > 0.15 {
+                    others.append((time, b.boundingBox.midX, b.boundingBox.midY, b.boundingBox.height)); continue
+                }
+                try? VNImageRequestHandler(cgImage: image).perform([eye])
+                if let b = eye.results?.first?.salientObjects?.max(by: { $0.confidence < $1.confidence })?.boundingBox { others.append((time, b.midX, b.midY, b.height)) }
             }
         }
-        points.sort { $0.time < $1.time }
+        points.sort { $0.time < $1.time }; others.sort { $0.time < $1.time }
     }
 
     /// Still while the face stays put, a slow pan when it moves.
-    func centre(_ time: Double, in span: Span) -> (x: Double, y: Double)? {
+    func centre(_ time: Double, in span: Span) -> (x: Double, y: Double, face: Bool)? {
         var used = points.filter { $0.time >= span.start - 0.1 && $0.time <= span.end + 0.1 }
-        if used.isEmpty, let near = points.min(by: { abs($0.time - time) < abs($1.time - time) }) { used = [near] }
+        let thing = others.filter { $0.time >= span.start - 0.1 && $0.time <= span.end + 0.1 }
+        // A face in a few pictures only is a passer-by, or the back of a dancer who turns.
+        let face = used.count * 3 >= thing.count && !used.isEmpty
+        if !face, !thing.isEmpty { used = thing }
+        else if used.isEmpty, span.take == nil, let near = points.min(by: { abs($0.time - time) < abs($1.time - time) }) { used = [near] }
         guard !used.isEmpty else { return nil }
         func middle(_ v: [Double]) -> Double { v.sorted()[v.count / 2] }
         let xs = used.map(\.x), x = middle(xs), y = middle(used.map(\.y))
-        if xs.max()! - xs.min()! < 0.06 { return (x, y) }
+        if xs.max()! - xs.min()! < 0.06 { return (x, y, face) }
         var sum = 0.0, weight = 0.0
         for p in used { let w = exp(-pow((p.time - time) / 0.6, 2)); sum += w * p.x; weight += w }
-        if weight > 1e-6 { return (sum / weight, y) }
-        return (used.min { abs($0.time - time) < abs($1.time - time) }!.x, y)
+        if weight > 1e-6 { return (sum / weight, y, face) }
+        return (used.min { abs($0.time - time) < abs($1.time - time) }!.x, y, face)
     }
 }
 
 /// Which part of the recording is seen, so that the face is where it should be.
 struct Framing: @unchecked Sendable {
-    let faces: FaceTrack, spans: [Span], starts: [Double], size: CGSize, step: Double
+    let faces: FaceTrack, spans: [Span], starts: [Double], sizes: [CGSize], focus: [CGPoint?], step: Double
     func span(_ t: Double) -> Int { max(0, (starts.firstIndex { $0 > t + 1e-6 } ?? starts.count) - 1) }
 
     /// How much the recording is enlarged for a box of this size, and the corner that is cut out.
     func cut(_ t: Double, _ box: CGSize, zoom: Double) -> (scale: Double, x: Double, y: Double) {
-        let i = span(t), w = size.width, h = size.height
+        let i = span(t), w = sizes[i].width, h = sizes[i].height
         let scale = max(box.width / w, box.height / h) * (i % 2 == 1 ? step : 1) * zoom
-        let face = faces.centre(spans[i].start + t - starts[i], in: spans[i]) ?? (0.5, 0.5)
+        let found = focus[i].map { (x: $0.x, y: $0.y, face: false) } ?? faces.centre(spans[i].start + (t - starts[i]) * spans[i].speed, in: spans[i]) ?? (0.5, 0.5, false)
+        let face = (x: found.x, y: found.y), high = found.face ? 0.58 : 0.5
         // The face sits a little above the middle.
-        return (scale, min(max(face.x * w * scale - box.width / 2, 0), w * scale - box.width), min(max(face.y * h * scale - box.height * 0.58, 0), h * scale - box.height))
+        return (scale, min(max(face.x * w * scale - box.width / 2, 0), w * scale - box.width), min(max(face.y * h * scale - box.height * high, 0), h * scale - box.height))
     }
 
     /// Where the head is in the result between two moments. Nil when no face was found there.
     func head(_ from: Double, _ to: Double, _ box: CGSize, zoom: (Double) -> Double) -> CGRect? {
         var all: CGRect?
         for t in stride(from: from, to: to, by: 0.25) {
-            let i = span(t), now = spans[i].start + t - starts[i]
+            let i = span(t), now = spans[i].start + (t - starts[i]) * spans[i].speed, size = sizes[i]
             guard let f = faces.points.min(by: { abs($0.time - now) < abs($1.time - now) }), abs(f.time - now) < 1.5 else { continue }
             let c = cut(t, box, zoom: zoom(t)), high = f.high * size.height * c.scale, x = f.x * size.width * c.scale - c.x, y = f.y * size.height * c.scale - c.y
             // Vision marks brow to chin. The hair needs room too.

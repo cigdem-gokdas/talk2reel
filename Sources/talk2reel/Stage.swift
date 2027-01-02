@@ -34,6 +34,7 @@ final class Stage: @unchecked Sendable {
     private(set) var shots: [Placed] = []
     private var seams: [(time: Double, t: Transition)] = []
     private var zooms: [(w: Span, scale: Double, sudden: Bool)] = []
+    private var pushes: [(w: Span, to: Double)] = []
     private var held: [Int: CIImage] = [:]
     private let lock = NSLock()
     private let frame: Double
@@ -44,6 +45,11 @@ final class Stage: @unchecked Sendable {
         W = Double(edit.settings.width); H = Double(edit.settings.height); self.edit = edit; frame = 1 / Double(edit.settings.fps)
         for t in edit.transitions.sorted(by: { $0.before < $1.before }) {
             if let at = edit.seam(t, spans) { seams.append((at, t)) } else { note("There is no cut just before item \(t.before), the \(t.kind) was left out.") }
+        }
+        for (n, t) in edit.takes.enumerated() {
+            guard let w = edit.window(take: n + 1, spans) else { continue }
+            if t.push != 1 { pushes.append((w, t.push)) }
+            if n > 0, !t.enter.isEmpty || !t.sound.isEmpty { var k = Transition(before: 0, kind: t.enter); k.sound = t.sound; k.seconds = min(0.35, 0.8 * w.length); seams.append((w.start, k)) }
         }
         for z in edit.zooms { if let w = edit.window(z.from, z.to, spans) { zooms.append((w, z.scale, framing.starts.contains { abs($0 - w.start) < 0.25 })) } }
         for (n, s) in edit.shots.enumerated() {
@@ -102,7 +108,9 @@ final class Stage: @unchecked Sendable {
     }
     func zoom(_ t: Double) -> Double {
         // Half the room needs a closer look at the speaker.
-        zooms.reduce(1 + 0.25 * split(t)) { now, z in
+        // Going away begins close, so the picture always fills the frame.
+        let push = pushes.first { t >= $0.w.start - 1e-6 && t < $0.w.end - 1e-6 }.map { p in let x = (t - p.w.start) / p.w.length; return p.to >= 1 ? 1 + (p.to - 1) * x : 1 / p.to + (1 - 1 / p.to) * x } ?? 1
+        return push * zooms.reduce(1 + 0.25 * split(t)) { now, z in
             guard t >= z.w.start - 1e-6, t < z.w.end + 0.3 else { return now }
             let p = min(z.sudden ? 1 : ease((t - z.w.start) / 0.35), ease((z.w.end + 0.3 - t) / 0.3))
             return max(now, 1 + (z.scale - 1) * p)
@@ -163,7 +171,7 @@ final class Stage: @unchecked Sendable {
         }
         image = image.cropped(to: all)
         let plain = image
-        for (i, s) in seams.enumerated() {
+        for (i, s) in seams.enumerated() where !s.t.kind.isEmpty {
             if s.t.isAround { if abs(t - s.time) < s.t.seconds / 2 { image = around(image, s.t.kind, (t - s.time) / (s.t.seconds / 2)) } }
             else if t >= s.time - 1e-6, t < s.time + s.t.seconds, let old = held[i] { image = after(image, old, s.t.kind, ease((t - s.time) / s.t.seconds)) }
             else if t >= s.time + s.t.seconds { held[i] = nil }
@@ -207,7 +215,7 @@ final class Stage: @unchecked Sendable {
 
     /// Small sounds of transitions and shots, in output time.
     var effects: [(name: String, time: Double)] {
-        seams.filter { !$0.t.sound.isEmpty }.map { ($0.t.sound, $0.time + ($0.t.isAround ? 0 : $0.t.seconds / 2)) } + shots.filter { !$0.shot.sound.isEmpty }.map { ($0.shot.sound, $0.start + 0.1) }
+        seams.filter { !$0.t.sound.isEmpty }.map { ($0.t.sound, $0.time + ($0.t.isAround || $0.t.kind.isEmpty ? 0 : $0.t.seconds / 2)) } + shots.filter { !$0.shot.sound.isEmpty }.map { ($0.shot.sound, $0.start + 0.1) }
     }
 }
 

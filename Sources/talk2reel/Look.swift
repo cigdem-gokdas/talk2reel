@@ -5,15 +5,11 @@ import SoundAnalysis
 import Vision
 
 /// Small pictures with their times on one page, so the one who edits can see what the words do not say.
-func contactSheet(_ url: URL, times: [(time: Double, name: String)], to out: URL, columns: Int? = nil) async throws {
-    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-    let maker = AVAssetImageGenerator(asset: asset)
-    maker.appliesPreferredTrackTransform = true
-    maker.maximumSize = CGSize(width: 320, height: 320)
-    maker.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 30); maker.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 30)
-    var cells: [(CGImage, String)] = []
-    for t in times { if let i = try? await maker.image(at: CMTime(seconds: t.time, preferredTimescale: 6000)).image { cells.append((i, t.name)) } }
-    if cells.isEmpty { throw Failure("no picture can be read from \(url.lastPathComponent)") }
+func contactSheet(_ footage: Footage, times: [(time: Double, name: String)], to out: URL, columns: Int? = nil) async throws {
+    let seen = await footage.pictures(times.map(\.time), longest: 320)
+    // In the order that was asked for.
+    let cells = times.compactMap { t in seen.min { abs($0.time - t.time) < abs($1.time - t.time) }.map { ($0.image, t.name) } }
+    if cells.isEmpty { throw Failure("no picture can be read from \(footage.parts[0].name)") }
     try writeSheet(cells, to: out, columns: columns)
 }
 
@@ -25,7 +21,7 @@ func writeSheet(_ cells: [(CGImage, String)], to out: URL, columns: Int? = nil) 
     NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
     for (i, c) in cells.enumerated() {
         let x = i % columns * w + 4, y = ctx.height - (i / columns + 1) * h
-        ctx.draw(c.0, in: CGRect(x: x, y: y + 2, width: c.0.width, height: c.0.height))
+        ctx.draw(c.0, in: CGRect(x: x, y: y + 2 + high - c.0.height, width: c.0.width, height: c.0.height))
         (c.1 as NSString).draw(at: CGPoint(x: x + 2, y: y + high + 4), withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .semibold), .foregroundColor: NSColor.black])
     }
     NSGraphicsContext.restoreGraphicsState()
@@ -33,36 +29,37 @@ func writeSheet(_ cells: [(CGImage, String)], to out: URL, columns: Int? = nil) 
     try data.write(to: out)
 }
 
+/// Tiny grey pictures, five a second.
+func tiny(_ footage: Footage, _ a: Double, _ b: Double) throws -> [(time: Double, grey: [Double])] {
+    let part = footage.parts[footage.index((a + b) / 2)], n = 48, reader = try AVAssetReader(asset: part.asset)
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, a - part.start), preferredTimescale: 6000), end: CMTime(seconds: min(b - part.start, part.length), preferredTimescale: 6000))
+    let output = AVAssetReaderTrackOutput(track: part.video, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelBufferWidthKey as String: n, kCVPixelBufferHeightKey as String: n])
+    reader.add(output); reader.startReading()
+    var out: [(Double, [Double])] = []
+    while let s = output.copyNextSampleBuffer() {
+        let t = CMSampleBufferGetPresentationTimeStamp(s).seconds + part.start
+        guard let p = CMSampleBufferGetImageBuffer(s), t - (out.last?.0 ?? -1) >= 0.19 else { continue }
+        CVPixelBufferLockBaseAddress(p, .readOnly); defer { CVPixelBufferUnlockBaseAddress(p, .readOnly) }
+        let y = CVPixelBufferGetBaseAddressOfPlane(p, 0)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRowOfPlane(p, 0)
+        let g = (0..<n * n).map { Double(y[$0 / n * row + $0 % n]) }, mean = g.reduce(0, +) / Double(g.count)
+        out.append((t, g.map { $0 - mean }))   // light that changes everywhere at once is the camera, not an event
+    }
+    return out
+}
+/// The share of the picture that is not the same.
+func differs(_ a: [Double], _ b: [Double]) -> Double { Double(zip(a, b).filter { abs($0 - $1) > 12 }.count) / Double(a.count) }
+func moving(_ p: [(time: Double, grey: [Double])]) -> Double { p.count < 2 ? 0 : zip(p, p.dropFirst()).map { differs($0.grey, $1.grey) }.reduce(0, +) / Double(p.count - 1) }
+
 /// What the picture does while nobody talks. Where it moves clearly more than during speech, or shows something else, the moment stays until somebody decides.
-func seeSilences(_ edit: inout Edit, _ asset: AVAsset) async throws {
-    guard let track = try await asset.loadTracks(withMediaType: .video).first else { return }
+func seeSilences(_ edit: inout Edit, _ footage: Footage) async throws {
+    func pictures(_ a: Double, _ b: Double) throws -> [(time: Double, grey: [Double])] { try tiny(footage, a, b) }
     let quiet = edit.items.indices.filter { edit.items[$0].kind == .quiet }, spoken = edit.items.filter { $0.kind == .word }
     if quiet.isEmpty || spoken.isEmpty { return }
-    /// Tiny grey pictures, five a second.
-    func pictures(_ a: Double, _ b: Double) throws -> [(time: Double, grey: [Double])] {
-        let reader = try AVAssetReader(asset: asset), n = 48
-        reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, a), preferredTimescale: 6000), end: CMTime(seconds: b, preferredTimescale: 6000))
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelBufferWidthKey as String: n, kCVPixelBufferHeightKey as String: n])
-        reader.add(output); reader.startReading()
-        var out: [(Double, [Double])] = []
-        while let s = output.copyNextSampleBuffer() {
-            let t = CMSampleBufferGetPresentationTimeStamp(s).seconds
-            guard let p = CMSampleBufferGetImageBuffer(s), t - (out.last?.0 ?? -1) >= 0.19 else { continue }
-            CVPixelBufferLockBaseAddress(p, .readOnly); defer { CVPixelBufferUnlockBaseAddress(p, .readOnly) }
-            let y = CVPixelBufferGetBaseAddressOfPlane(p, 0)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRowOfPlane(p, 0)
-            let g = (0..<n * n).map { Double(y[$0 / n * row + $0 % n]) }, mean = g.reduce(0, +) / Double(g.count)
-            out.append((t, g.map { $0 - mean }))   // light that changes everywhere at once is the camera, not an event
-        }
-        return out
-    }
-    /// The share of the picture that is not the same.
-    func differs(_ a: [Double], _ b: [Double]) -> Double { Double(zip(a, b).filter { abs($0 - $1) > 12 }.count) / Double(a.count) }
-    func moving(_ p: [(time: Double, grey: [Double])]) -> Double { p.count < 2 ? 0 : zip(p, p.dropFirst()).map { differs($0.grey, $1.grey) }.reduce(0, +) / Double(p.count - 1) }
     var talking: [Double] = []
     for k in 0..<min(12, spoken.count) { let m = spoken[k * spoken.count / min(12, spoken.count)].start; talking.append(moving(try pictures(m, m + 1.2))) }
     let usual = talking.sorted()[talking.count / 2]
     for i in quiet {
-        let q = edit.items[i], before = edit.items[..<i].last { $0.kind != .quiet }, after = edit.items[i...].first { $0.kind != .quiet }
+        let q = edit.items[i], near = { (x: Item) in x.kind != .quiet && footage.index(x.start) == footage.index(q.start) }, before = edit.items[..<i].last(where: near), after = edit.items[i...].first(where: near)
         let p = try pictures(q.start, q.end), m = moving(p)
         let around = try [before.map { max($0.start, $0.end - 0.3) }, after.map(\.start)].compactMap { $0 }.compactMap { try pictures($0, $0 + 0.3).first?.grey }
         let other = p.map { x in around.map { differs(x.grey, $0) }.min() ?? 0 }.reduce(0, +) / Double(max(1, p.count))
@@ -74,13 +71,9 @@ func seeSilences(_ edit: inout Edit, _ asset: AVAsset) async throws {
 }
 
 /// The colours of a video, from twelve moments of it.
-func palette(_ asset: AVAsset) async -> Palette? {
-    guard let length = try? await asset.load(.duration).seconds else { return nil }
-    let maker = AVAssetImageGenerator(asset: asset)
-    maker.appliesPreferredTrackTransform = true; maker.maximumSize = CGSize(width: 64, height: 64)
+func palette(_ footage: Footage) async -> Palette? {
     var pixels: [(Double, Double, Double)] = []
-    for k in 0..<12 {
-        guard let i = try? await maker.image(at: CMTime(seconds: length * (Double(k) + 0.5) / 12, preferredTimescale: 600)).image else { continue }
+    for (_, i) in await footage.pictures((0..<12).map { footage.length * (Double($0) + 0.5) / 12 }, longest: 64, near: 0.5) {
         var raw = [UInt8](repeating: 0, count: 4 * i.width * i.height)
         raw.withUnsafeMutableBytes { b in
             CGContext(data: b.baseAddress, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: 4 * i.width, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!

@@ -107,9 +107,10 @@ func recognise(_ sound: Sound, language: String) async throws -> [Item] {
     return try await collect.value
 }
 
-func transcribe(_ url: URL, language: String) async throws -> Edit {
-    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-    let sound = try await readSound(asset)
+/// `clips` is empty for a single recording of somebody who talks. `listen` is false when only music is heard.
+func transcribe(_ footage: Footage, source: String, clips: [Recording] = [], listen: Bool = true, language: String) async throws -> Edit {
+    let sound = try await footage.sound()
+    if !listen { var e = Edit(source: source, language: language, duration: footage.length, items: []); e.clips = clips; return e }
     let env = sound.envelope()
     var words = try await recognise(sound, language: language)
     // The recogniser sometimes skips a sentence. Play it every long unnamed sound once more, alone.
@@ -124,17 +125,17 @@ func transcribe(_ url: URL, language: String) async throws -> Edit {
             if w.end - w.start > 0.04 { words.append(w) }
         }
     }
-    if words.isEmpty { throw Failure("no \(language) speech found") }
-    var length = Double(sound.frames) / Double(Sound.rate)
-    if let video = try await asset.loadTracks(withMediaType: .video).first {
-        length = min(length, try await video.load(.timeRange).end.seconds)
-    }
-    var items = refine(words, env)
+    if words.isEmpty, clips.isEmpty { throw Failure("no \(language) speech found. For a video without words: talk2reel gather") }
+    let length = clips.isEmpty ? min(Double(sound.frames) / Double(Sound.rate), footage.length) : footage.length
+    var items = words.isEmpty ? [] : refine(words, env)
     // Laughter or applause says more about a moment than "a sound".
     if let ear = try? Listener.listen(sound) {
         for i in items.indices where items[i].kind == .sound && items[i].end - items[i].start >= 0.5 { items[i].text = ear.name(items[i].start, items[i].end) ?? "" }
     }
-    var edit = Edit(source: url.path, language: language, duration: length, items: withSilences(items, duration: length))
-    try await seeSilences(&edit, asset)
+    // A noise in a recording without a word is not a mistake of a speaker.
+    if !clips.isEmpty { items = items.filter { i in clips.contains { r in i.start >= r.start && i.start < r.start + r.length && items.contains { $0.kind == .word && $0.start >= r.start && $0.start < r.start + r.length } } } }
+    var edit = Edit(source: source, language: language, duration: length, items: clips.isEmpty ? withSilences(items, duration: length) : withSilences(items, in: clips))
+    edit.clips = clips
+    try await seeSilences(&edit, footage)
     return edit
 }

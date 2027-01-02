@@ -16,19 +16,19 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     if draft { edit.settings.width = whole.settings.width / 4 * 2; edit.settings.height = whole.settings.height / 4 * 2 }
     let problems = edit.problems()
     if !problems.isEmpty { throw Failure("the edit has mistakes:\n- " + problems.joined(separator: "\n- ")) }
-    let source = URL(fileURLWithPath: edit.source)
-    guard FileManager.default.fileExists(atPath: source.path) else { throw Failure("cannot find \(edit.source)") }
+    let sources = edit.recordings.map { URL(fileURLWithPath: $0.file) }
     func mayWrite() throws {
-        if sameFile(out, source) { throw Failure("the result would replace your recording, choose another name") }
+        if sources.contains(where: { sameFile(out, $0) }) { throw Failure("the result would replace your recording, choose another name") }
         if !replace, FileManager.default.fileExists(atPath: out.path) { throw Failure("\(out.path) exists already. Rename it or choose another name with --out") }
     }
     try mayWrite()
-    let asset = AVURLAsset(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-    guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw Failure("this file has no picture") }
+    let footage = try await Footage(edit)
     // One copy only: an hour of sound is more than a gigabyte.
-    var mix = try await readSound(asset)
+    var mix = try await footage.sound()
     let sound = mix.envelope()
-    let spans = keepSpans(edit, sound)
+    let pieces = try edit.music.map { (music: $0, file: try locate($0.file, folder)) }
+    let spans: [Span]
+    (edit, spans) = try edit.planned(sound, beats: try await musicBeats(edit, folder))
     let broken = brokenWords(edit, spans)
     if !broken.isEmpty { throw Failure("these words would be cut in half: " + broken.map { "\($0.id) \($0.text)" }.joined(separator: ", ")) }
     if let last = edit.items.last(where: { $0.kind == .word && !edit.isCut($0) }), last.end > edit.duration + 0.02 {
@@ -38,16 +38,21 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
 
     // Picture: the kept spans one after another. All cuts are whole output frames.
     let film = AVMutableComposition()
-    let track = film.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
-    track.preferredTransform = try await video.load(.preferredTransform)
+    var tracks: [String: AVMutableCompositionTrack] = [:], orders: [(from: Int, to: Int, part: Int)] = []
     var starts: [Double] = []
     var at = 0
     func time(_ frame: Int) -> CMTime { CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(fps)) }
     for s in spans {
-        let a = Int((s.start * Double(fps)).rounded()), b = Int((s.end * Double(fps)).rounded())
-        try track.insertTimeRange(CMTimeRange(start: time(a), end: time(b)), of: video, at: time(at))
-        starts.append(Double(at) / Double(fps))
-        at += b - a
+        let i = footage.index(s.start), part = footage.parts[i], n = Int((s.out * Double(fps)).rounded()), a = s.start - part.start
+        let track = tracks[part.kind] ?? film.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+        if tracks[part.kind] == nil { tracks[part.kind] = track; track.preferredTransform = part.turn }
+        let whole = (a * Double(fps)).rounded(), from = abs(a * Double(fps) - whole) < 1e-3 ? time(Int(whole)) : CMTime(seconds: a, preferredTimescale: CMTimeScale(600 * fps))
+        let long = s.speed == 1 ? time(n) : CMTime(seconds: Double(n) / Double(fps) * s.speed, preferredTimescale: CMTimeScale(600 * fps))
+        try track.insertTimeRange(CMTimeRange(start: from, duration: long), of: part.video, at: time(at))
+        if s.speed != 1 { track.scaleTimeRange(CMTimeRange(start: time(at), duration: long), toDuration: time(n)) }
+        if s.speed < 1, part.rate * s.speed < 0.7 * Double(min(fps, 30)) { note(String(format: "Take %d is slowed to %.0f pictures a second and may look jerky: %@ was recorded with %.0f.", s.take ?? 0, part.rate * s.speed, part.name, part.rate)) }
+        starts.append(Double(at) / Double(fps)); orders.append((at, at + n, i))
+        at += n
     }
     let total = at
 
@@ -64,11 +69,9 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
         return s
     }
     defer { stops.forEach { $0.cancel() } }
-    let pieces = try edit.music.map { (music: $0, file: try locate($0.file, folder)) }
-    let faces = try await FaceTrack(asset, spans)
-    if faces.points.isEmpty { note("No face found, the crop stays in the middle.") }
-    let natural = try await video.load(.naturalSize).applying(track.preferredTransform)
-    let framing = Framing(faces: faces, spans: spans, starts: starts, size: CGSize(width: abs(natural.width), height: abs(natural.height)), step: set.zoom)
+    let faces = try await FaceTrack(footage, spans)
+    if faces.points.isEmpty { note("Nobody and nothing was found to follow, the crop stays in the middle.") }
+    let framing = Framing(faces: faces, spans: spans, starts: starts, sizes: spans.map { footage.seen(footage.index($0.start)) }, focus: spans.map { s in s.take.flatMap { n in let f = edit.takes[n - 1].focus; return f.count == 2 ? CGPoint(x: f[0], y: 1 - f[1]) : nil } }, step: edit.takes.isEmpty ? set.zoom : 1)
     let stage = try await Stage(edit, spans, framing: framing, scale: Double(set.width) / Double(whole.settings.width), folder: folder, desk: desk)
     let lines = set.captions ? captions(edit, spans) : []
     if !set.captionFont.isEmpty, CaptionArt.named(set.captionFont, 20) == nil { note("There is no font called \"\(set.captionFont)\" on this Mac, the normal one is used.") }
@@ -81,9 +84,8 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     let halfArt = CaptionArt(set, language: edit.language, share: 0.42)
     let W = Double(set.width), H = Double(set.height)
 
-    let look = try await AVMutableVideoComposition.videoComposition(with: film) { request in
-        let t = request.compositionTime.seconds
-        var image = request.sourceImage
+    func paint(_ source: CIImage, _ t: Double) -> CIImage {
+        var image = source
         image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
         let box = stage.speakerBox(t), c = framing.cut(t, box.size, zoom: stage.zoom(t))
         image = stage.graded(image.clampedToExtent().transformed(by: CGAffineTransform(scaleX: c.scale, y: c.scale).concatenating(.init(translationX: box.minX - c.x, y: -c.y)))).cropped(to: box)
@@ -97,7 +99,14 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
             let cy = min(max(H * (1 - down) - caption.extent.height / 2, beside ? 0.03 * H : 0), H - caption.extent.height)
             image = caption.transformed(by: .init(translationX: (W * (beside ? 0.75 : 0.5) - caption.extent.width / 2).rounded(), y: cy.rounded())).composited(over: image)
         }
-        request.finish(with: image.cropped(to: CGRect(x: 0, y: 0, width: W, height: H)), context: nil)
+        return image.cropped(to: CGRect(x: 0, y: 0, width: W, height: H))
+    }
+    let look: AVMutableVideoComposition
+    if tracks.count == 1 {
+        look = try await AVMutableVideoComposition.videoComposition(with: film) { request in request.finish(with: paint(request.sourceImage, request.compositionTime.seconds), context: nil) }
+    } else {
+        look = AVMutableVideoComposition(); look.customVideoCompositorClass = Painter.self
+        look.instructions = orders.map { Painter.Order(CMTimeRange(start: time($0.from), end: time($0.to)), tracks[footage.parts[$0.part].kind]!.trackID, footage.parts[$0.part].turn, paint) }
     }
     look.renderSize = CGSize(width: W, height: H)
     look.frameDuration = CMTime(value: 1, timescale: CMTimeScale(fps))
@@ -109,9 +118,17 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
 
     // Sound: the same spans, cut on the sample, 6 ms fade on each side.
     let fade = 288, there = mix.samples.count
-    // The kept parts move forward inside the same memory. What is written never lies behind what is still to be read.
+    // The kept parts move forward inside the same memory. What is written never lies behind what is still to be read, unless takes change the order.
+    let old = edit.takes.isEmpty ? nil : mix.samples
+    if old != nil { mix.samples = [] ; mix.samples.reserveCapacity(2 * total * Sound.rate / fps) }
     var to = 0
-    for s in spans {
+    if let old { for s in spans {
+        let n = Int((s.out * Double(fps)).rounded()) * Sound.rate / fps, a = Int((s.start * Double(Sound.rate)).rounded()), loud = s.speed == 1 ? Float(s.volume) : 0
+        for k in 0..<n {
+            let edge = loud * min(1, Float(min(k, n - 1 - k)) / Float(fade))
+            for c in 0..<2 { let p = 2 * (a + k) + c; mix.samples.append(edge > 0 && p < there ? old[p] * edge : 0) }
+        }
+    }; to = mix.samples.count } else { for s in spans {
         let a = Int((s.start * Double(fps)).rounded()) * Sound.rate / fps, b = Int((s.end * Double(fps)).rounded()) * Sound.rate / fps
         let n = b - a
         for k in 0..<n {
@@ -122,16 +139,20 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
                 to += 1
             }
         }
-    }
+    } }
     mix.samples.removeLast(mix.samples.count - to)
-    mix.normalise(to: set.loudness)
     let talk = edit.items.filter { $0.kind == .word && !edit.isCut($0) }.compactMap { edit.window($0.id, $0.id, spans) }
     let end = Double(total) / Double(fps)
-    let voiceAlone = pieces.isEmpty ? nil : mix.loudness()   // music is measured against the voice, not against other music
+    // Where somebody talks the voice leads. Without a word the music does, and what the camera heard lies under it.
+    let spoken = talk.reduce(0) { $0 + $1.length } > 0.15 * end, led = !spoken && !pieces.isEmpty
+    if led { mix.normalise(to: set.loudness - 14, atMost: 12) } else { mix.normalise(to: set.loudness, atMost: spoken ? 30 : 15) }
+    let voiceAlone = pieces.isEmpty ? nil : led ? set.loudness : mix.loudness()   // music is measured against the voice, not against other music
     for p in pieces {
         let tune = try await readSound(AVURLAsset(url: p.file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
         let w = p.music.from.flatMap { a in p.music.to.flatMap { edit.window(a, $0, spans) } } ?? Span(0, end)
-        mix.add(tune, p.music, in: w, speech: talk, voice: voiceAlone)
+        var m = p.music
+        if led { m.under = 0; m.lift = 0 }
+        mix.add(tune, m, in: w, speech: talk, voice: voiceAlone, hard: !edit.takes.isEmpty)
     }
     for e in stage.effects { mix.add(effect: e.name, at: e.time) }
     if !pieces.isEmpty || !stage.effects.isEmpty { mix.normalise(to: set.loudness) }
@@ -149,7 +170,7 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
         AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Sound.rate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000])
     writer.add(picture); writer.add(voice)
     let reader = try AVAssetReader(asset: film)
-    let frames = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+    let frames = AVAssetReaderVideoCompositionOutput(videoTracks: Array(tracks.values), videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
     frames.videoComposition = look
     frames.alwaysCopiesSampleData = false
     reader.add(frames)

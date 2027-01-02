@@ -4,6 +4,9 @@ import Foundation
 public struct Shot: Codable, Equatable, Sendable {
     public var from: Int
     public var to: Int
+    /// Instead of items: the number of a take it is shown with, and how many seconds after its beginning.
+    public var take: Int?
+    public var after = 0.0
     /// A picture, a clip, an .html page that draws itself, or the name of a graphic that comes along, such as "number".
     public var file: String
     /// full: over everything. split: shares the picture with the speaker. card: a small plate above the speaker. over: see-through, over the speaker.
@@ -24,8 +27,9 @@ public struct Shot: Codable, Equatable, Sendable {
 
     public init(from: Int, to: Int, file: String, place: String = "full") { self.from = from; self.to = to; self.file = file; self.place = place }
     public init(from decoder: Decoder) throws {
-        let c = try decoder.only(["from", "to", "file", "place", "at", "enter", "motion", "seconds", "start", "sound", "data"])
-        from = try c.decode(Int.self, forKey: Name("from")); to = try c.get("to", from); file = try c.decode(String.self, forKey: Name("file"))
+        let c = try decoder.only(["from", "to", "take", "after", "file", "place", "at", "enter", "motion", "seconds", "start", "sound", "data"])
+        take = try c.get("take", nil); after = try c.get("after", 0)
+        from = take == nil ? try c.decode(Int.self, forKey: Name("from")) : 0; to = try c.get("to", from); file = try c.decode(String.self, forKey: Name("file"))
         place = try c.get("place", place); at = try c.get("at", at); enter = try c.get("enter", enter); motion = try c.get("motion", motion)
         seconds = try c.get("seconds", 0); start = try c.get("start", 0); sound = try c.get("sound", ""); data = try c.get("data", [:])
     }
@@ -99,8 +103,12 @@ extension Edit {
     }
 
     public func window(_ s: Shot, _ spans: [Span]) -> Span? {
+        let end = spans.reduce(0) { $0 + $1.out }
+        if let n = s.take {
+            guard let w = window(take: n, spans), w.start + s.after < end else { return nil }
+            return Span(w.start + s.after, min(end, s.seconds > 0 ? w.start + s.after + s.seconds : max(w.end, w.start + s.after + 0.2)))
+        }
         guard let w = window(s.from, s.to, spans) else { return nil }
-        let end = spans.reduce(0) { $0 + $1.length }
         return Span(w.start, min(end, s.seconds > 0 ? w.start + s.seconds : w.end + 0.15))
     }
 
@@ -115,7 +123,7 @@ extension Edit {
                 let between = items.contains { !isCut($0) && $0.id != item.id && $0.end > s.start + 0.02 && ($0.start + $0.end) / 2 > s.start && $0.start < item.start }
                 return i > 0 && !between ? at : nil
             }
-            at += s.length
+            at += s.out
         }
         return nil
     }
@@ -130,7 +138,8 @@ extension Edit {
         }
         func one(_ name: String, _ value: String, _ of: [String]) { if !of.contains(value) { out.append("\(name) \"\(value)\" is not one of " + of.joined(separator: ", ")) } }
         for s in shots {
-            range("shot", s.from, s.to); one("place", s.place, Shot.places); one("at", s.at, Shot.heights); one("enter", s.enter, Shot.enters); one("motion", s.motion, Shot.motions)
+            if let n = s.take { if !takes.indices.contains(n - 1) { out.append("shot \"\(s.file)\": there is no take \(n)") } } else { range("shot", s.from, s.to) }
+            one("place", s.place, Shot.places); one("at", s.at, Shot.heights); one("enter", s.enter, Shot.enters); one("motion", s.motion, Shot.motions)
             if !s.sound.isEmpty { one("sound", s.sound, soundNames) }
             if s.file.contains("://") { out.append("shot \(s.from)-\(s.to): fetch the picture first with talk2reel get, a link cannot be shown") }
         }
@@ -154,8 +163,8 @@ extension Edit {
             n["\(what), \(s.place)", default: 0] += 1
         }
         if !keeps.isEmpty { n["silent moment"] = keeps.count }
-        for t in transitions { n["transition \(t.kind)", default: 0] += 1 }
-        for s in shots.map(\.sound) + transitions.map(\.sound) where !s.isEmpty { n["sound \(s)", default: 0] += 1 }
+        for k in transitions.map(\.kind) + takes.map(\.enter) where !k.isEmpty { n["transition \(k)", default: 0] += 1 }
+        for s in shots.map(\.sound) + transitions.map(\.sound) + takes.map(\.sound) where !s.isEmpty { n["sound \(s)", default: 0] += 1 }
         if !zooms.isEmpty { n["zoom on a sentence"] = zooms.count }
         if !music.isEmpty { n["music"] = music.count }
         return n

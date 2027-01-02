@@ -47,9 +47,9 @@ public struct Sound: Sendable {
     }
 
     /// Brings the loudness to `target` and holds the peaks under -2.5 dBFS, room for what AAC adds.
-    public mutating func normalise(to target: Double) {
+    public mutating func normalise(to target: Double, atMost most: Double = 30) {
         guard let now = loudness() else { return }
-        let gain = Float(pow(10, min(target - now, 30) / 20))
+        let gain = Float(pow(10, min(target - now, most) / 20))
         let ceiling = Float(pow(10, -2.5 / 20))
         for i in samples.indices { samples[i] *= gain }
         // Look-ahead limiter: 5 ms down, 80 ms back up.

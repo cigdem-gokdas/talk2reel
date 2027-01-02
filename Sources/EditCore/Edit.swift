@@ -151,6 +151,10 @@ public struct Edit: Codable, Sendable {
     public var zooms: [Zoom] = []
     public var music: [Music] = []
     public var chapters: [Chapter] = []
+    /// Several recordings in one edit. Empty: only `source`.
+    public var clips: [Recording] = []
+    /// Pieces chosen by the picture, in the order of the result. Empty: everything that was not cut.
+    public var takes: [Take] = []
     public var settings = Settings()
 
     public init(source: String, language: String, duration: Double, items: [Item]) {
@@ -158,8 +162,8 @@ public struct Edit: Codable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
-        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "keeps", "fixes", "shots", "transitions", "zooms", "music", "chapters", "settings"])
-        source = try c.decode(String.self, forKey: Name("source")); language = try c.decode(String.self, forKey: Name("language"))
+        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "keeps", "fixes", "shots", "transitions", "zooms", "music", "chapters", "clips", "takes", "settings"])
+        source = try c.decode(String.self, forKey: Name("source")); clips = try c.get("clips", []); takes = try c.get("takes", []); language = try c.decode(String.self, forKey: Name("language"))
         duration = try c.decode(Double.self, forKey: Name("duration")); items = try c.decode([Item].self, forKey: Name("items"))
         cuts = try c.get("cuts", []); keeps = try c.get("keeps", []); fixes = try c.get("fixes", [:])
         shots = try c.get("shots", []); transitions = try c.get("transitions", []); zooms = try c.get("zooms", []); music = try c.get("music", []); chapters = try c.get("chapters", [])
@@ -182,7 +186,7 @@ public struct Edit: Codable, Sendable {
         }
         for k in keeps where !items.contains(where: { $0.kind == .quiet && k.from <= $0.id && $0.id <= k.to }) { out.append("keep \(k.from)-\(k.to) names no silence. Words stay without it") }
         for k in fixes.keys where Int(k).map(ids.contains) != true { out.append("fix \"\(k)\" names an item that does not exist") }
-        if items.allSatisfy(isCut) { out.append("everything is cut, nothing is left to render") }
-        return out + extraProblems() + settings.problems()
+        if takes.isEmpty, items.allSatisfy(isCut) { out.append("everything is cut, nothing is left to render") }
+        return out + takeProblems() + extraProblems() + settings.problems()
     }
 }
