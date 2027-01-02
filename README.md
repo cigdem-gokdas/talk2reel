@@ -38,10 +38,10 @@ Left, the recording. Right, four moments of one result: captions, a photo found 
 
 ```bash
 mkdir -p ~/.claude/skills
-curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/editlikeme-mac-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-The file and the folder in it still have the earlier name, talk2reel, until the next release. That is the finished skill from [Releases](https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
+That is the finished skill from [Releases](https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead.
 
 Or as a plugin. In Claude Code:
 

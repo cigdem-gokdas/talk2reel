@@ -38,10 +38,10 @@ Solda kayıt, sağda tek bir sonuçtan dört an: altyazı, yerin adı geçerken 
 
 ```bash
 mkdir -p ~/.claude/skills
-curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
+curl -L https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest/download/editlikeme-mac-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-Dosya ve içindeki klasör, sonraki sürüme kadar eski adı, talk2reel'i taşıyor. Bu, [Releases](https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla.
+Bu, [Releases](https://github.com/cigdem-gokdas/editlikeme-mac/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla.
 
 Ya da eklenti olarak. Claude Code'da:
 
