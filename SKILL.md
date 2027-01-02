@@ -22,7 +22,7 @@ What decides, strongest first: what they said about this video, what they said a
 | They | You run |
 |---|---|
 | say something about all their videos: "altyazı istemem", "geçişler hızlı olsun" | `say "altyazı istemem" captions=false`. Their own words, then the settings it means, if any. Taste that has no setting is kept as a sentence and followed by you |
-| give a video they edited before | `study old.mp4 --language tr-TR`, then `look old.mp4` and look at the page. Write down with `say` what measuring cannot see: kind of transitions, colours, graphics, mood. Begin such a sentence with "In their old videos:" |
+| give a video they edited before | `study old.mp4 --language tr-TR` (the very first time it takes a minute, macOS prepares its models), then `look old.mp4` and look at the page. Write down with `say` what measuring cannot see: kind of transitions, colours, graphics, mood. Begin such a sentence with "In their old videos:" |
 | correct this video | change `VIDEO.edit.json`, render again. If it sounds like always and not only now, also `say` it |
 | say it is right, or post it | `learn VIDEO.edit.json`. It counts what they kept, removed and asked for. Tell them in one line what it learned |
 | change their mind | `say` the new rule and `forget` the old one by its number |
