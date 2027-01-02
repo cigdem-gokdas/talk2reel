@@ -30,6 +30,7 @@ jobs:
         with:
           name: skill
           path: files
-      - run: gh release create "$GITHUB_REF_NAME" files/* --title "$GITHUB_REF_NAME" --notes-file docs/release.md --verify-tag
+      # Publishing a draft makes the tag too. Then the release is already there and stays as it is.
+      - run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" files/* --title "$GITHUB_REF_NAME" --notes-file docs/release.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
