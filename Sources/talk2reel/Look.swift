@@ -5,7 +5,7 @@ import SoundAnalysis
 import Vision
 
 /// Small pictures with their times on one page, so the one who edits can see what the words do not say.
-func contactSheet(_ url: URL, times: [(time: Double, name: String)], to out: URL) async throws {
+func contactSheet(_ url: URL, times: [(time: Double, name: String)], to out: URL, columns: Int? = nil) async throws {
     let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     let maker = AVAssetImageGenerator(asset: asset)
     maker.appliesPreferredTrackTransform = true
@@ -14,12 +14,12 @@ func contactSheet(_ url: URL, times: [(time: Double, name: String)], to out: URL
     var cells: [(CGImage, String)] = []
     for t in times { if let i = try? await maker.image(at: CMTime(seconds: t.time, preferredTimescale: 6000)).image { cells.append((i, t.name)) } }
     if cells.isEmpty { throw Failure("no picture can be read from \(url.lastPathComponent)") }
-    try writeSheet(cells, to: out)
+    try writeSheet(cells, to: out, columns: columns)
 }
 
-func writeSheet(_ cells: [(CGImage, String)], to out: URL) throws {
+func writeSheet(_ cells: [(CGImage, String)], to out: URL, columns: Int? = nil) throws {
     let wide = cells.map(\.0.width).max()!, high = cells.map(\.0.height).max()!
-    let columns = min(cells.count, wide >= high ? 4 : 8), rows = (cells.count + columns - 1) / columns, w = wide + 8, h = high + 26
+    let columns = min(cells.count, columns ?? (wide >= high ? 4 : 8)), rows = (cells.count + columns - 1) / columns, w = wide + 8, h = high + 26
     let ctx = CGContext(data: nil, width: columns * w, height: rows * h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     ctx.setFillColor(.white); ctx.fill(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
     NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
@@ -31,6 +31,46 @@ func writeSheet(_ cells: [(CGImage, String)], to out: URL) throws {
     NSGraphicsContext.restoreGraphicsState()
     guard let data = NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { throw Failure("cannot write the page") }
     try data.write(to: out)
+}
+
+/// What the picture does while nobody talks. Where it moves clearly more than during speech, or shows something else, the moment stays until somebody decides.
+func seeSilences(_ edit: inout Edit, _ asset: AVAsset) async throws {
+    guard let track = try await asset.loadTracks(withMediaType: .video).first else { return }
+    let quiet = edit.items.indices.filter { edit.items[$0].kind == .quiet }, spoken = edit.items.filter { $0.kind == .word }
+    if quiet.isEmpty || spoken.isEmpty { return }
+    /// Tiny grey pictures, five a second.
+    func pictures(_ a: Double, _ b: Double) throws -> [(time: Double, grey: [Double])] {
+        let reader = try AVAssetReader(asset: asset), n = 48
+        reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, a), preferredTimescale: 6000), end: CMTime(seconds: b, preferredTimescale: 6000))
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelBufferWidthKey as String: n, kCVPixelBufferHeightKey as String: n])
+        reader.add(output); reader.startReading()
+        var out: [(Double, [Double])] = []
+        while let s = output.copyNextSampleBuffer() {
+            let t = CMSampleBufferGetPresentationTimeStamp(s).seconds
+            guard let p = CMSampleBufferGetImageBuffer(s), t - (out.last?.0 ?? -1) >= 0.19 else { continue }
+            CVPixelBufferLockBaseAddress(p, .readOnly); defer { CVPixelBufferUnlockBaseAddress(p, .readOnly) }
+            let y = CVPixelBufferGetBaseAddressOfPlane(p, 0)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRowOfPlane(p, 0)
+            let g = (0..<n * n).map { Double(y[$0 / n * row + $0 % n]) }, mean = g.reduce(0, +) / Double(g.count)
+            out.append((t, g.map { $0 - mean }))   // light that changes everywhere at once is the camera, not an event
+        }
+        return out
+    }
+    /// The share of the picture that is not the same.
+    func differs(_ a: [Double], _ b: [Double]) -> Double { Double(zip(a, b).filter { abs($0 - $1) > 12 }.count) / Double(a.count) }
+    func moving(_ p: [(time: Double, grey: [Double])]) -> Double { p.count < 2 ? 0 : zip(p, p.dropFirst()).map { differs($0.grey, $1.grey) }.reduce(0, +) / Double(p.count - 1) }
+    var talking: [Double] = []
+    for k in 0..<min(12, spoken.count) { let m = spoken[k * spoken.count / min(12, spoken.count)].start; talking.append(moving(try pictures(m, m + 1.2))) }
+    let usual = talking.sorted()[talking.count / 2]
+    for i in quiet {
+        let q = edit.items[i], before = edit.items[..<i].last { $0.kind != .quiet }, after = edit.items[i...].first { $0.kind != .quiet }
+        let p = try pictures(q.start, q.end), m = moving(p)
+        let around = try [before.map { max($0.start, $0.end - 0.3) }, after.map(\.start)].compactMap { $0 }.compactMap { try pictures($0, $0 + 0.3).first?.grey }
+        let other = p.map { x in around.map { differs(x.grey, $0) }.min() ?? 0 }.reduce(0, +) / Double(max(1, p.count))
+        edit.items[i].text = m > 2 * usual + 0.02 ? "moves" : other > 0.2 ? "looks different" : ""
+        if ProcessInfo.processInfo.environment["TALK2REEL_MEASURE"] != nil { note(String(format: "%d %.1f-%.1f moves %.3f usual %.3f other %.3f", q.id, q.start, q.end, m, usual, other)) }
+        // Before the first and after the last word somebody usually walks to the camera.
+        if !edit.items[i].text.isEmpty, before != nil, after != nil { edit.keeps.append(Keep(from: q.id, to: q.id, why: edit.items[i].text)) }
+    }
 }
 
 /// The colours of a video, from twelve moments of it.

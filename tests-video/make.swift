@@ -1,4 +1,4 @@
-// Makes a test video whose cut points are known: make <kind> <out.mov>  (kinds: landscape vertical rotated hdr vfr)
+// Makes a test video whose cut points are known: make <kind> <out.mov>  (kinds: landscape vertical rotated hdr vfr shown)
 // Speech comes from the Mac's own voice. The true times go to <out>.truth.json.
 import AVFoundation
 import AppKit
@@ -71,6 +71,11 @@ pic.requestMediaDataWhenReady(on: DispatchQueue(label: "p")) {
         let slide = CGFloat(now.truncatingRemainder(dividingBy: 4) / 4)
         var img = CIImage(color: on ? .white : CIColor(red: 0.16, green: 0.22, blue: 0.24)).cropped(to: CGRect(x: 0, y: 0, width: w, height: h))
         if !on { img = CIImage(color: CIColor(red: 0.35, green: 0.45, blue: 0.42)).cropped(to: CGRect(x: slide * CGFloat(w), y: 0, width: 40, height: CGFloat(h))).composited(over: img) }
+        // shown: in the silence after the third sentence a cup is held up, without a word.
+        if kind == "shown", let end = truth[2]["end"] as? Double, now > end + 0.4, now < end + 1.8 {
+            let up = CGFloat(min(1, (now - end - 0.4) / 0.4)) * 500
+            img = CIImage(color: CIColor(red: 0.9, green: 0.55, blue: 0.3)).cropped(to: CGRect(x: CGFloat(w) / 2 - 300, y: up - 200, width: 600, height: 620)).composited(over: img)
+        }
         var buf: CVPixelBuffer?; CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &buf)
         ci.render(img, to: buf!, bounds: img.extent, colorSpace: CGColorSpace(name: hdr ? CGColorSpace.itur_2100_HLG : CGColorSpace.sRGB))
         adaptor.append(buf!, withPresentationTime: CMTime(seconds: now, preferredTimescale: 6000))

@@ -66,6 +66,7 @@ extension Edit {
         new.cuts = cuts.filter { $0.to >= a && $0.from <= b }.map { Cut(from: max(a, $0.from), to: min(b, $0.to), why: $0.why) }
         if a > first { new.cuts.insert(Cut(from: first, to: a - 1, why: "moment"), at: 0) }
         if b < last { new.cuts.append(Cut(from: b + 1, to: last, why: "moment")) }
+        new.keeps = keeps.filter { $0.to >= a && $0.from <= b }.map { Keep(from: max(a, $0.from), to: min(b, $0.to), why: $0.why) }
         new.shots = shots.filter { inside($0.from, $0.to) }
         // At the first word there is no cut any more.
         new.transitions = transitions.filter { $0.before > a && $0.before <= b }

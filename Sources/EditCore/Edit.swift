@@ -1,8 +1,8 @@
 import Foundation
 
-/// A word the recogniser heard, or a sound it could not name (an "ııı", a cough).
+/// A word the recogniser heard, a sound it could not name (an "ııı", a cough), or a piece of a silence in which something may be seen.
 public struct Item: Codable, Equatable, Sendable {
-    public enum Kind: String, Codable, Sendable { case word, sound }
+    public enum Kind: String, Codable, Sendable { case word, sound, quiet }
     public var id: Int
     public var kind: Kind
     public var text: String
@@ -19,6 +19,18 @@ public struct Cut: Codable, Equatable, Sendable {
     public var to: Int
     public var why: String
     public init(from: Int, to: Int, why: String = "") { self.from = from; self.to = to; self.why = why }
+}
+
+/// Silent moments that stay because of what is seen in them.
+public struct Keep: Codable, Equatable, Sendable {
+    public var from: Int
+    public var to: Int
+    public var why: String
+    public init(from: Int, to: Int, why: String = "") { self.from = from; self.to = to; self.why = why }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.only(["from", "to", "why"])
+        from = try c.decode(Int.self, forKey: Name("from")); to = try c.get("to", from); why = try c.get("why", "")
+    }
 }
 
 public struct Settings: Codable, Equatable, Sendable {
@@ -131,6 +143,7 @@ public struct Edit: Codable, Sendable {
     public var duration: Double
     public var items: [Item]
     public var cuts: [Cut] = []
+    public var keeps: [Keep] = []
     /// Item id to corrected spelling, only for the captions.
     public var fixes: [String: String] = [:]
     public var shots: [Shot] = []
@@ -145,15 +158,18 @@ public struct Edit: Codable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
-        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "fixes", "shots", "transitions", "zooms", "music", "chapters", "settings"])
+        let c = try decoder.only(["source", "language", "duration", "items", "cuts", "keeps", "fixes", "shots", "transitions", "zooms", "music", "chapters", "settings"])
         source = try c.decode(String.self, forKey: Name("source")); language = try c.decode(String.self, forKey: Name("language"))
         duration = try c.decode(Double.self, forKey: Name("duration")); items = try c.decode([Item].self, forKey: Name("items"))
-        cuts = try c.get("cuts", []); fixes = try c.get("fixes", [:])
+        cuts = try c.get("cuts", []); keeps = try c.get("keeps", []); fixes = try c.get("fixes", [:])
         shots = try c.get("shots", []); transitions = try c.get("transitions", []); zooms = try c.get("zooms", []); music = try c.get("music", []); chapters = try c.get("chapters", [])
         settings = try c.get("settings", Settings())
     }
 
-    public func isCut(_ item: Item) -> Bool { cuts.contains { $0.from <= item.id && item.id <= $0.to } }
+    /// A silence leaves by itself, unless `keeps` names it. A cut is stronger than a keep.
+    public func isCut(_ item: Item) -> Bool {
+        cuts.contains { $0.from <= item.id && item.id <= $0.to } || (item.kind == .quiet && !keeps.contains { $0.from <= item.id && item.id <= $0.to })
+    }
     public func text(_ item: Item) -> String { fixes[String(item.id)] ?? item.text }
 
     /// Mistakes in a hand-written edit, in words a person can act on.
@@ -164,6 +180,7 @@ public struct Edit: Codable, Sendable {
             if c.from > c.to { out.append("cut \(c.from)-\(c.to) runs backwards") }
             if !ids.contains(c.from) || !ids.contains(c.to) { out.append("cut \(c.from)-\(c.to) names an item that does not exist") }
         }
+        for k in keeps where !items.contains(where: { $0.kind == .quiet && k.from <= $0.id && $0.id <= k.to }) { out.append("keep \(k.from)-\(k.to) names no silence. Words stay without it") }
         for k in fixes.keys where Int(k).map(ids.contains) != true { out.append("fix \"\(k)\" names an item that does not exist") }
         if items.allSatisfy(isCut) { out.append("everything is cut, nothing is left to render") }
         return out + extraProblems() + settings.problems()

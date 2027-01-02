@@ -10,6 +10,7 @@ See and hear
   talk2reel show <video.edit.json>       every word with its number, x = cut
   talk2reel sentences <video.edit.json>  how each sentence was said: louder, slower, faster
   talk2reel look <video.edit.json | video> [--from 0] [--to 60] [--out page.jpg]   small pictures on one page
+  talk2reel look <video.edit.json> --silences       every silence of a second or more, three pictures each
 Make
   talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft]
   talk2reel version <video.edit.json> [--shape vertical|wide|square] [--from id] [--to id] [--out name.edit.json]
@@ -66,10 +67,15 @@ func load(_ path: String) throws -> Edit {
 
 func show(_ edit: Edit) {
     print("\(edit.source)  \(String(format: "%.1f", edit.duration)) s  \(edit.language)")
-    print("[id] word, x = cut, (sound 0.4s) = a noise the recogniser could not name, | 0.8s | = silence\n")
+    print("[id] word, x = cut, (sound 0.4s) = a noise the recogniser could not name, | 0.8s | = short silence\n")
     var line = "", last: Item?
     for item in edit.items {
-        if let l = last, item.start - l.end > edit.settings.maxPause {
+        if item.kind == .quiet {
+            if !line.isEmpty { print(line); line = "" }
+            print(String(format: "%6.1f  [%d]%@(silence %.1fs%@)", item.start, item.id, edit.isCut(item) ? "x" : "", item.end - item.start, item.text.isEmpty ? "" : ", the picture " + item.text))
+            last = item; continue
+        }
+        if let l = last, l.kind != .quiet, item.start - l.end > edit.settings.maxPause {
             line += String(format: " | %.1fs |", item.start - l.end)
             print(line); line = ""
         }
@@ -78,7 +84,7 @@ func show(_ edit: Edit) {
         line += " [\(item.id)]\(edit.isCut(item) ? "x" : "")\(name)"
         last = item
     }
-    print(line)
+    if !line.isEmpty { print(line) }
     let bad = edit.problems()
     if !bad.isEmpty { print("\nMistakes:\n- " + bad.joined(separator: "\n- ")) }
 }
@@ -157,8 +163,8 @@ func writeSkill(_ style: Style, _ folder: URL) throws {
     try save(style, folder.appendingPathComponent("style.json"))
 }
 
-let draft = CommandLine.arguments.contains("--draft")
-var words = CommandLine.arguments.dropFirst().filter { $0 != "--draft" }
+let draft = CommandLine.arguments.contains("--draft"), silent = CommandLine.arguments.contains("--silences")
+var words = CommandLine.arguments.dropFirst().filter { $0 != "--draft" && $0 != "--silences" }
 func option(_ name: String) -> String? {
     guard let i = words.firstIndex(of: name), i + 1 < words.count else { return nil }
     let v = words[i + 1]; words.removeSubrange(i...(i + 1)); return v
@@ -197,6 +203,8 @@ do {
         if URL(fileURLWithPath: target).deletingLastPathComponent().standardizedFileURL == url.deletingLastPathComponent() { saved.source = url.lastPathComponent }
         try save(saved, URL(fileURLWithPath: target))
         note("Wrote \(target)"); print("SHAPE \(chosen.0.rawValue), because \(chosen.1)\n\nSTYLE OF THE PERSON\n" + told(style) + "\n\nTRANSCRIPT"); show(edit)
+        let quiet = edit.items.filter { $0.kind == .quiet }
+        if !quiet.isEmpty { print("\n\(quiet.count) silences, \(quiet.filter { !edit.isCut($0) }.count) of them stay for now because of the picture. See them all before you decide: look \(target) --silences") }
     case "show": show(try load(try path(1)))
     case "render":
         let p = try path(1), edit = try load(p)
@@ -283,6 +291,24 @@ do {
         if p.hasSuffix(".json") {
             let edit = try load(p)
             url = URL(fileURLWithPath: edit.source); base = String(p.dropLast(p.hasSuffix(".edit.json") ? 10 : 5))
+            if silent {
+                let quiet = edit.items.filter { $0.kind == .quiet && $0.end >= begin ?? 0 && $0.start <= stop ?? .infinity }
+                if quiet.isEmpty { print("no silence of a second or more"); break }
+                // Every one is shown, on as many pages as it takes: a moment that is left out here would be lost unseen.
+                var all: [(time: Double, name: String)] = []
+                for q in quiet {
+                    for x in [0.15, 0.5, 0.85] {
+                        let t = q.start + x * (q.end - q.start)
+                        all.append((t, "[\(q.id)]" + (edit.isCut(q) ? "x " : " ") + String(format: "%.1f", t)))
+                    }
+                }
+                for (n, k) in stride(from: 0, to: all.count, by: 30).enumerated() {
+                    let page = URL(fileURLWithPath: "\(base).silences\(n == 0 ? "" : String(n + 1)).jpg")
+                    try await contactSheet(url, times: Array(all[k..<min(all.count, k + 30)]), to: page, columns: 6)
+                    print(page.path)
+                }
+                break
+            }
             let sound = try await readSound(AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
             times = sentences(edit, sound.envelope()).map { (($0.start + $0.end) / 2, String(format: "[%d] %.1f", $0.from, ($0.start + $0.end) / 2)) }
         } else {

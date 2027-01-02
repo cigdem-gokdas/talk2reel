@@ -56,6 +56,7 @@ A style has both shapes in it. Captions are learned for each on its own, so "no 
 
 1. `transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` and prints shape, style and transcript. Use the language that is spoken.
 2. `look VIDEO.edit.json` writes a page of small pictures, one for each sentence. Look at it: what is shown, held up or pointed at must not be covered. `sentences VIDEO.edit.json` tells how each sentence was said.
+   Then `look VIDEO.edit.json --silences` and look at every page. This is the step that saves what nobody said aloud, see "See before you cut".
 3. Find the story before you cut anything. In one line each, for yourself: what is this about, which sentence must nobody miss, what would make a stranger stay in the first three seconds. Then choose what stays.
 4. Write cuts, and what the style and the content ask for, into `VIDEO.edit.json`.
 5. `show VIDEO.edit.json` and read what is left as one text. If it does not read as speech, go back.
@@ -63,9 +64,19 @@ A style has both shapes in it. Captions are learned for each on its own, so "no 
 7. `render VIDEO.edit.json`, then `check` with the edit and the file that `render` named: `VIDEO.reel.mp4`, or `VIDEO.youtube.mp4` when it is wide. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
 8. Tell them: old and new length, what you cut, what you added and why, which choices came from their style, every place you were unsure about, and the names printed by `render` that have to stand in the post. Ask them to watch it with sound.
 
+## See before you cut
+
+The sound does not know what is shown. A cup held up, a face that reacts, a result taken out of the oven, a trick, a screen that changes: all of these can be silent and still be the reason for the video.
+
+- Every silence of a second or more has a number in the transcript: `[33](silence 3.1s, the picture moves)`. An `x` means it leaves. Those where the picture moves or looks different stay until you decide, they stand in `keeps`. The tool only measures movement: somebody who scratches their head moves too, and a product held still does not. So look at the pages of `look --silences` yourself and correct the list.
+- `keeps`: `[{"from": 33, "to": 33, "why": "holds up the cup"}]`. Put in what is worth seeing, take out the rest. `why` says what is seen. Silences before the first and after the last word leave by themselves; keep one if the video opens or ends with a picture.
+- Before you cut a sentence of more than two seconds, look at its picture too. Poor words over the one good picture of something: keep the picture, or keep it and put the better sentence near it. Cut a `(sound)` only when nothing is happening in it.
+- When you are not sure what a picture shows, look closer: `look VIDEO.mov --from 32 --to 36`.
+- In the draft, check that what you kept is inside the frame: an upright crop follows the face, not the hands.
+
 ## Cutting
 
-`cuts`: `[{"from": 12, "to": 15, "why": "repeated"}]`, item ids, both ends included. Take `why` from this list, so habits can be counted: `um`, `repeated`, `false start`, `filler`, `off topic`, `moment`. Silence is shortened without you.
+`cuts`: `[{"from": 12, "to": 15, "why": "repeated"}]`, item ids, both ends included. Take `why` from this list, so habits can be counted: `um`, `repeated`, `false start`, `filler`, `off topic`, `moment`. Silence is shortened without you, except what stands in `keeps`.
 
 - `(sound 0.4s)` is a noise without a word, usually "ııı" or "um". Cut those under 0.9 s unless they sit inside a word that makes no sense without them. A longer one may be speech that was missed. Laughter or applause is often worth keeping.
 - When a sentence is said twice, keep the better one, usually the last complete one. Cut false starts back to where the good sentence begins. Cut whole phrases, never one word out of a fluent sentence.

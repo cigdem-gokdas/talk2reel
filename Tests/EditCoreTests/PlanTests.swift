@@ -126,3 +126,22 @@ func edit(_ items: [Item], length: Double) -> Edit { Edit(source: "x.mov", langu
     let far = edit([word(1, "son", 4.8, 5.6)], length: 5.14)
     #expect(brokenWords(far, keepSpans(far, level([4.8...5.6], length: 5.6))).count == 1)
 }
+
+@Test func silencesBecomeItemsOnlyAKeptOneStays() {
+    let words = [word(1, "bir", 1.5, 2), word(2, "iki", 2.5, 3), word(3, "üç", 10, 10.5)]
+    let all = withSilences(words, duration: 11)
+    #expect(all.map(\.kind) == [.quiet, .word, .word, .quiet, .quiet, .word])
+    #expect(all.map(\.id) == Array(1...6), "numbers run on")
+    var e = edit(all, length: 11)
+    let loud = level([1.5...2, 2.5...3, 10...10.5], length: 11)
+    #expect(keepSpans(e, loud) == keepSpans(edit(words, length: 11), loud), "silences nobody kept change nothing")
+    e.keeps = [Keep(from: 5, to: 5, why: "shows the cup")]
+    let s = keepSpans(e, loud)
+    #expect(s.contains { $0.start <= all[4].start && $0.end >= 10.5 }, "the kept half runs on into the next word")
+    #expect(outputTime(all[3].start + 1, s) == nil, "the other half is gone")
+    #expect(e.problems().isEmpty)
+    e.cuts = [Cut(from: 4, to: 5)]
+    #expect(e.isCut(all[4]), "a cut is stronger")
+    e.keeps = [Keep(from: 2, to: 3)]
+    #expect(e.problems().contains { $0.contains("names no silence") })
+}

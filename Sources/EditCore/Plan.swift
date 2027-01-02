@@ -42,13 +42,30 @@ public func refine(_ words: [Item], _ env: Envelope) -> [Item] {
     return out
 }
 
+/// Silences of a second and more become items of about three seconds, so each can be looked at and kept or not.
+public func withSilences(_ items: [Item], duration: Double) -> [Item] {
+    var out = items, at = 0.0
+    for next in items.map({ Span($0.start, $0.end) }) + [Span(duration, duration)] {
+        let a = at == 0 ? 0 : at + 0.1, b = next.start == duration ? duration : next.start - 0.1
+        if next.start - at >= 1 {
+            let n = max(1, Int(((b - a) / 3).rounded())), step = (b - a) / Double(n)
+            for k in 0..<n { out.append(Item(id: 0, kind: .quiet, text: "", start: a + Double(k) * step, end: a + Double(k + 1) * step)) }
+        }
+        at = max(at, next.end)
+    }
+    out.sort { $0.start < $1.start }
+    for i in out.indices { out[i].id = i + 1 }
+    return out
+}
+
 /// The parts of the source that stay, on whole output frames.
 public func keepSpans(_ edit: Edit, _ env: Envelope) -> [Span] {
     let half = edit.settings.maxPause / 2, pad = min(0.12, half)
     var spans: [Span] = []
     var previous: Item?            // last item, kept or not
     var open: Span?
-    for item in edit.items.sorted(by: { $0.start < $1.start }) {
+    // A silence that nobody kept is only a pause.
+    for item in edit.items.sorted(by: { $0.start < $1.start }) where !(item.kind == .quiet && edit.isCut(item)) {
         defer { previous = item }
         let cut = edit.isCut(item)
         guard let p = previous else {
@@ -131,15 +148,15 @@ public func captions(_ edit: Edit, _ spans: [Span]) -> [Caption] {
     var line: [Caption.Word] = []
     func close() { if !line.isEmpty { out.append(Caption(words: line, end: line.last!.end)); line = [] } }
     var before = -1
-    for item in edit.items where item.kind == .word && !edit.isCut(item) {
+    for (n, item) in edit.items.filter({ $0.kind != .quiet }).enumerated() where item.kind == .word && !edit.isCut(item) {
         guard let a = outputTime(min(max(item.start, spans.first?.start ?? 0), item.end), spans) ?? outputTime((item.start + item.end) / 2, spans) else { continue }
         let b = outputTime(item.end, spans) ?? a + (item.end - item.start)
         let text = edit.text(item).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { continue }
         let sentence = line.last.map { ".?!".contains($0.text.last!) } ?? false
-        if line.count >= edit.settings.captionWords || sentence || (before >= 0 && item.id != before + 1) || (line.last.map { a - $0.end > 0.3 } ?? false) { close() }
+        if line.count >= edit.settings.captionWords || sentence || (before >= 0 && n != before + 1) || (line.last.map { a - $0.end > 0.3 } ?? false) { close() }
         line.append(.init(text: text, start: a, end: max(b, a + 0.05)))
-        before = item.id
+        before = n
     }
     close()
     // Stay on screen until the next line, at most half a second longer.

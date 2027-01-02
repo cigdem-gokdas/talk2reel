@@ -153,6 +153,7 @@ extension Edit {
             let what = s.kind == .graphic ? "graphic " + ((s.file as NSString).pathExtension.isEmpty ? s.file : "of its own") : s.kind.rawValue
             n["\(what), \(s.place)", default: 0] += 1
         }
+        if !keeps.isEmpty { n["silent moment"] = keeps.count }
         for t in transitions { n["transition \(t.kind)", default: 0] += 1 }
         for s in shots.map(\.sound) + transitions.map(\.sound) where !s.isEmpty { n["sound \(s)", default: 0] += 1 }
         if !zooms.isEmpty { n["zoom on a sentence"] = zooms.count }

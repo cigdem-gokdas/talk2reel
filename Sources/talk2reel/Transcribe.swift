@@ -134,5 +134,7 @@ func transcribe(_ url: URL, language: String) async throws -> Edit {
     if let ear = try? Listener.listen(sound) {
         for i in items.indices where items[i].kind == .sound && items[i].end - items[i].start >= 0.5 { items[i].text = ear.name(items[i].start, items[i].end) ?? "" }
     }
-    return Edit(source: url.path, language: language, duration: length, items: items)
+    var edit = Edit(source: url.path, language: language, duration: length, items: withSilences(items, duration: length))
+    try await seeSilences(&edit, asset)
+    return edit
 }
