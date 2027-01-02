@@ -10,11 +10,20 @@ See and hear
   talk2reel gather <folder | clips and photos ...> [--music song.m4a] [--no-words] [--shape wide] [--out trip.edit.json]
                                          several recordings, or one without speech: what is in each, second by second
   talk2reel beats <song>                 tempo, and where the music opens up
-  talk2reel show <video.edit.json>       every word with its number, x = cut
+  talk2reel show <video.edit.json> [--from 300 --to 600]   every sentence with the numbers of its first and last word
+  talk2reel show <video.edit.json> --words 12-20           the numbers inside a sentence
+  talk2reel text <video.edit.json>       only what stays, as plain text
   talk2reel sentences <video.edit.json>  how each sentence was said: louder, slower, faster
-  talk2reel look <video.edit.json | video> [--from 0] [--to 60] [--out page.jpg]   small pictures on one page
+  talk2reel look <video.edit.json | video> [--from 0] [--to 60] [--every 2] [--out page.jpg]
+                                         small pictures at even steps, on as many pages as it takes
   talk2reel look <video.edit.json> --silences       every silence of a second or more, three pictures each
-  talk2reel look <trip.edit.json> [--clip 3]        pictures of all clips, or many of one. Then --from and --to are its seconds
+  talk2reel look <trip.edit.json> [--clip 3]        pictures of all clips, or more of one. Then --from and --to are its seconds
+Decide
+  talk2reel change <video.edit.json>     what was decided so far, and the notes
+  talk2reel change <video.edit.json> cut 12-15 repeated     one change. With - instead, one on each line of the input:
+                                         cut, uncut, keep, unkeep 12-15 | fix 37 word | set captions=false
+                                         add shots {…} | replace takes 3 {…} | remove zooms 1 | takes […]
+  talk2reel note <video.edit.json> "<what was asked or decided>"     kept beside the video, for a later chat
 Make
   talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft] [--no-music]
                                          --no-music: the same cuts, but the song is left for the app where it is posted
@@ -31,6 +40,7 @@ Style
   talk2reel learn <video.edit.json>      what they changed since the first render
   talk2reel forget <number of the rule | name of the video | all>
   talk2reel skill [--out folder]         writes the style as a skill of their own
+  talk2reel account                      packs the style for the person's own Claude account, for their other Macs
 Other
   talk2reel spans <video.edit.json>      the parts that stay, in seconds
   talk2reel languages
@@ -82,28 +92,68 @@ func load(_ path: String) throws -> Edit {
     catch let e as DecodingError { throw Failure("\(path) is not a valid edit: \(e)") }
 }
 
-func show(_ edit: Edit) {
-    print("\(edit.source)  \(String(format: "%.1f", edit.duration)) s  \(edit.language)")
-    print("[id] word, x = cut, (sound 0.4s) = a noise the recogniser could not name, | 0.8s | = short silence\n")
-    var line = "", last: Item?
-    for item in edit.items {
-        if item.kind == .quiet {
-            if !line.isEmpty { print(line); line = "" }
-            print(String(format: "%6.1f  [%d]%@(silence %.1fs%@)", item.start, item.id, edit.isCut(item) ? "x" : "", item.end - item.start, item.text.isEmpty ? "" : ", the picture " + item.text))
-            last = item; continue
-        }
-        if let l = last, l.kind != .quiet, item.start - l.end > edit.settings.maxPause {
-            line += String(format: " | %.1fs |", item.start - l.end)
-            print(line); line = ""
-        }
-        if line.isEmpty { line = String(format: "%6.1f ", item.start) }
-        let name = item.kind == .word ? edit.text(item) : String(format: "(sound %.1fs%@)", item.end - item.start, item.text.isEmpty ? "" : " " + item.text)
-        line += " [\(item.id)]\(edit.isCut(item) ? "x" : "")\(name)"
-        last = item
+/// Prints in parts that reach Claude whole. What does not fit is named, never dropped in silence.
+func printed(_ lines: [(start: Double, text: String)], again: String) {
+    var room = 20_000
+    for (k, l) in lines.enumerated() {
+        room -= l.text.count + 1
+        if room < 0, k > 0 { print("\nNOT ALL: \(lines.count - k) lines follow. Read on with: \(again) --from " + String(format: "%.1f", l.start)); return }
+        print(l.text)
     }
-    if !line.isEmpty { print(line) }
+}
+func show(_ edit: Edit, _ path: String, from: Double? = nil, to: Double? = nil) {
+    print("\(edit.source)  \(String(format: "%.1f", edit.duration)) s  \(edit.language)")
+    print("first-last item, second, sentence. [x 3-4: …] = cut, x = a silence that leaves, (9: sound 0.7s) = a noise without a word.\nA sentence can be cut by its numbers. For the numbers inside it: show … --words 12-20\n")
+    printed(edit.lines().filter { $0.end >= from ?? 0 && $0.start <= to ?? .infinity }.map { ($0.start, ($0.from == $0.to ? "\($0.from)" : "\($0.from)-\($0.to)") + String(format: "  %.0fs  ", $0.start) + $0.text) }, again: "show \(path)")
     let bad = edit.problems()
     if !bad.isEmpty { print("\nMistakes:\n- " + bad.joined(separator: "\n- ")) }
+}
+/// Word by word, only for the place where something is cut.
+func showWords(_ edit: Edit, _ range: String) throws {
+    let n = range.split(separator: "-").compactMap { Int($0) }
+    guard let a = n.first, let b = n.last, n.count <= 2, a <= b else { throw Failure("--words needs numbers such as 12-20") }
+    for i in edit.items where a <= i.id && i.id <= b {
+        print("\(i.id)\(edit.isCut(i) ? " x" : "")  \(String(format: "%.2f-%.2f", i.start, i.end))  " + (i.kind == .word ? edit.text(i) : i.kind == .quiet ? "(silence)" : "(sound\(i.text.isEmpty ? "" : " " + i.text))"))
+    }
+}
+/// What was asked and decided, beside the video. Only for the person and for Claude in a later chat.
+func notes(of path: String) -> URL { URL(fileURLWithPath: (path.hasSuffix(".edit.json") ? String(path.dropLast(10)) : path) + ".notes.md") }
+func printNotes(_ path: String) { if let t = try? String(contentsOf: notes(of: path), encoding: .utf8) { print("NOTES\n" + t) } }
+func addNote(_ text: String, _ path: String) throws {
+    let f = notes(of: path), day = DateFormatter(); day.dateFormat = "yyyy-MM-dd HH:mm"; day.locale = Locale(identifier: "en_US_POSIX")
+    let before = (try? String(contentsOf: f, encoding: .utf8)) ?? "# \(stem(path))\n\nWhat was asked and decided for this video. Stays on this Mac, never goes into a repository.\n\n"
+    try (before + "- \(day.string(from: Date())) \(text.replacingOccurrences(of: "\n", with: " "))\n").write(to: f, atomically: true, encoding: .utf8)
+    print("Wrote \(f.path)")
+    var up = f.standardizedFileURL.deletingLastPathComponent()
+    while up.path != "/" {
+        if FileManager.default.fileExists(atPath: up.appendingPathComponent(".git").path) { print("This folder belongs to a git repository: never add \(f.lastPathComponent) to it."); break }
+        up.deleteLastPathComponent()
+    }
+}
+
+/// Pictures on as many pages as it takes. None is left out because it looks like another one, or dark, or blurred: that is for the one who looks.
+func pages(_ footage: Footage, _ times: [(time: Double, name: String)], to base: String, out: String?, parts: [Int], keep source: URL? = nil) async throws {
+    let flat = parts.map { footage.seen($0) }.map { $0.width >= $0.height }, mixed = Set(flat).count > 1
+    let columns = mixed || flat[0] ? 6 : 10, many = mixed ? 30 : flat[0] ? 42 : 40, count = (times.count + many - 1) / many
+    func name(_ n: Int) -> URL {
+        let end = n == 0 ? "" : String(n + 1)
+        guard let out else { return URL(fileURLWithPath: "\(base)\(end).jpg") }
+        return n == 0 ? URL(fileURLWithPath: out) : URL(fileURLWithPath: (out as NSString).deletingPathExtension + end + "." + (out as NSString).pathExtension)
+    }
+    for n in 0..<count where (source.map { sameFile(name(n), $0) } ?? false) || (out != nil && FileManager.default.fileExists(atPath: name(n).path)) { throw Failure("\(name(n).path) exists already, choose another name with --out") }
+    for n in 0..<count {
+        try await contactSheet(footage, times: Array(times[(n * many)..<min(times.count, (n + 1) * many)]), to: name(n), columns: columns)
+        print(name(n).path)
+    }
+    // Pages of an earlier, longer look would show what is no longer true.
+    var old = count
+    while out == nil, FileManager.default.fileExists(atPath: name(old).path) { try FileManager.default.removeItem(at: name(old)); old += 1 }
+    print("\(times.count) pictures on \(count) page\(count == 1 ? "" : "s"). Look at every page")
+}
+/// Moments at even steps. Without a wish: at least half a page for a short clip, and never more than two seconds apart.
+func moments(_ a: Double, _ b: Double, every: Double?, least: Double = 0.5) -> [Double] {
+    let step = every ?? min(2, max(least, (b - a) / 40)), n = max(1, Int(((b - a) / step).rounded(.up)))
+    return (0..<n).map { a + (b - a) * (Double($0) + 0.5) / Double(n) }
 }
 
 func check(_ whole: Edit, _ result: URL, folder: URL) async throws -> Bool {
@@ -200,7 +250,8 @@ do {
         guard let s = Shape(rawValue: n) else { throw Failure("\"\(n)\" is not one of " + Shape.allCases.map(\.rawValue).joined(separator: ", ")) }
         return s
     }
-    let language = option("--language") ?? "tr-TR", out = option("--out"), begin = option("--from").flatMap(Double.init), stop = option("--to").flatMap(Double.init), tune = option("--music"), clip = option("--clip").flatMap(Int.init)
+    let language = option("--language") ?? "tr-TR", out = option("--out"), begin = option("--from").flatMap(Double.init), stop = option("--to").flatMap(Double.init), tune = option("--music"), clip = option("--clip").flatMap(Int.init), every = option("--every").flatMap(Double.init), inside = option("--words")
+    if let every, every <= 0 { throw Failure("--every needs seconds above 0") }
     func folder(_ p: String) -> URL { URL(fileURLWithPath: p).standardizedFileURL.deletingLastPathComponent() }
     func video(_ i: Int) throws -> URL {
         let url = URL(fileURLWithPath: try path(i)).standardizedFileURL
@@ -212,7 +263,7 @@ do {
         let url = URL(fileURLWithPath: try path(1)).standardizedFileURL
         guard FileManager.default.fileExists(atPath: url.path) else { throw Failure("cannot find \(url.path)") }
         let target = out ?? url.deletingPathExtension().path + ".edit.json"
-        if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
+        if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. To go on with it: change \(target). To begin again, rename it or choose another name with --out") }
         let style = try loadStyle()
         let footage = try await Footage(url)
         var edit = try await transcribe(footage, source: url.path, language: language)
@@ -221,14 +272,14 @@ do {
         style.apply(to: &edit, chosen.0)
         if let p = await palette(footage) { style.colour(&edit.settings, from: p) }
         try save(short(edit, beside: target), URL(fileURLWithPath: target))
-        note("Wrote \(target)"); print("SHAPE \(chosen.0.rawValue), because \(chosen.1)\n\nSTYLE OF THE PERSON\n" + told(style) + "\n\nTRANSCRIPT"); show(edit)
+        note("Wrote \(target)"); print("SHAPE \(chosen.0.rawValue), because \(chosen.1)\n\nSTYLE OF THE PERSON\n" + told(style) + "\n\nTRANSCRIPT"); show(edit, target)
         let quiet = edit.items.filter { $0.kind == .quiet }
         if !quiet.isEmpty { print("\n\(quiet.count) silences, \(quiet.filter { !edit.isCut($0) }.count) of them stay for now because of the picture. See them all before you decide: look \(target) --silences") }
     case "gather":
         _ = try path(1)
         let files = try await recorded(Array(words.dropFirst())), home = files.first?.url.deletingLastPathComponent() ?? URL(fileURLWithPath: ".")
         let target = out ?? home.appendingPathComponent((files.count == 1 ? files[0].url.deletingPathExtension() : home).lastPathComponent + ".edit.json").path
-        if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
+        if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. To go on with it: change \(target). To begin again, rename it or choose another name with --out") }
         let style = try loadStyle()
         var (edit, footage) = try await gather(files, listen: !mute, language: language)
         // What was mostly held upright was meant to be upright.
@@ -251,7 +302,31 @@ do {
         if let beats { print(""); hear(beats) }
         print("\nSee them before you choose: look \(target). Then write `takes`.")
     case "beats": hear(try await readMusic(try video(1)).beats())
-    case "show": show(try load(try path(1)))
+    case "show":
+        let edit = try load(try path(1))
+        if let inside { try showWords(edit, inside) } else { show(edit, try path(1), from: begin, to: stop) }
+    case "text":
+        let p = try path(1), whole = try load(p)
+        if whole.takes.isEmpty { print(whole.reading().joined(separator: "\n")) } else {
+            let (edit, spans) = try whole.planned(try await Footage(whole).sound().envelope(), beats: try await musicBeats(whole, folder(p)))
+            print(edit.reading(spans).joined(separator: "\n"))
+        }
+    case "change":
+        let p = try path(1)
+        // Read as it stands in the file, so names without a folder stay so.
+        let edit: Edit
+        do { edit = try JSONDecoder().decode(Edit.self, from: Data(contentsOf: URL(fileURLWithPath: p))) } catch let e as DecodingError { throw Failure("\(p) is not a valid edit: \(e)") }
+        if words.count == 2 { printNotes(p); print(edit.decisions().joined(separator: "\n")); break }
+        var lines = [words.dropFirst(2).joined(separator: " ")]
+        if lines == ["-"] { lines = []; while let l = readLine() { lines.append(l) } }
+        let new = try edit.changed(lines)
+        try save(new, URL(fileURLWithPath: p))
+        let words = new.items.filter { $0.kind == .word }, left = words.filter { !new.isCut($0) }
+        print("Changed. \(new.cuts.count) cuts, \(new.keeps.count) keeps, \(new.takes.count) takes, \(new.shots.count) shots, \(new.transitions.count) transitions, \(new.zooms.count) zooms, \(new.music.count) music" + (new.takes.isEmpty && !words.isEmpty ? ". \(left.count) of \(words.count) words stay" : ""))
+    case "note": try addNote(words.dropFirst(2).joined(separator: " "), try path(1))
+    case "account":
+        let home = styleFile.deletingLastPathComponent(), (to, files) = try packAccount(home)
+        print("Packed \(files.joined(separator: ", ")) in \(to.path)\nNothing was sent. It holds their rules, habits and some sentences they cut or put back. Save this folder to the person's own Claude account with the SavePlugin tool, or let them upload it at claude.ai/customize/plugins. Never put it into a repository.")
     case "render":
         let p = try path(1), edit = try load(p)
         // Beside the recording, called like the edit: several videos can come out of one recording.
@@ -350,40 +425,27 @@ do {
                         all.append((t, "[\(q.id)]" + (edit.isCut(q) ? "x " : " ") + String(format: "%.1f", t)))
                     }
                 }
-                for (n, k) in stride(from: 0, to: all.count, by: 30).enumerated() {
-                    let page = URL(fileURLWithPath: "\(base).silences\(n == 0 ? "" : String(n + 1)).jpg")
-                    try await contactSheet(footage, times: Array(all[k..<min(all.count, k + 30)]), to: page, columns: 6)
-                    print(page.path)
-                }
+                try await pages(footage, all, to: base + ".silences", out: out, parts: [0])
                 break
             }
             if !edit.clips.isEmpty {
-                var all: [(time: Double, name: String)] = []
+                var all: [(time: Double, name: String)] = [], used: [Int] = []
                 for (i, r) in edit.clips.enumerated() where clip == nil || clip == i + 1 {
-                    let a = clip == nil ? 0 : min(begin ?? 0, r.length), b = clip == nil ? r.length : min(stop ?? r.length, r.length), photo = Footage.isPicture(URL(fileURLWithPath: r.file))
-                    let n = photo ? 1 : clip != nil ? 30 : min(10, max(2, Int((r.length / 2).rounded(.up))))
-                    for k in 0..<n { let t = a + (b - a) * (Double(k) + 0.5) / Double(n); all.append((r.start + t, "[\(i + 1)] " + (photo ? "photo" : String(format: "%.1f", t)))) }
+                    let a = clip == nil ? 0 : min(begin ?? 0, r.length), b = clip == nil ? r.length : min(stop ?? r.length, r.length)
+                    used.append(i)
+                    if r.photo { all.append((r.start + 5, "[\(i + 1)] photo")); continue }
+                    for t in moments(a, b, every: every, least: clip == nil ? 1 : 0.25) { all.append((r.start + t, "[\(i + 1)] " + String(format: "%.1f", t))) }
                 }
                 if all.isEmpty { throw Failure("there is no clip \(clip ?? 0)") }
-                for (n, k) in stride(from: 0, to: all.count, by: 30).enumerated() {
-                    let page = URL(fileURLWithPath: "\(base).clips\(n == 0 ? "" : String(n + 1)).jpg")
-                    try await contactSheet(footage, times: Array(all[k..<min(all.count, k + 30)]), to: page, columns: 6)
-                    print(page.path)
-                }
+                try await pages(footage, all, to: base + ".clips", out: out, parts: used)
                 break
             }
-            let sound = try await footage.sound()
-            times = sentences(edit, sound.envelope()).map { (($0.start + $0.end) / 2, String(format: "[%d] %.1f", $0.from, ($0.start + $0.end) / 2)) }
+            let lines = edit.lines()
+            times = moments(begin ?? 0, min(stop ?? footage.length, footage.length), every: every).map { t in (t, (lines.last { $0.start <= t }.map { "[\($0.from)] " } ?? "") + String(format: "%.1f", t)) }
         } else {
-            let length = footage.length, a = begin ?? 0, b = min(stop ?? length, length)
-            times = (0..<32).map { a + (b - a) * (Double($0) + 0.5) / 32 }.map { ($0, String(format: "%.1f", $0)) }
+            times = moments(begin ?? 0, min(stop ?? footage.length, footage.length), every: every, least: 0.25).map { ($0, String(format: "%.1f", $0)) }
         }
-        times = times.filter { $0.time >= begin ?? 0 && $0.time <= stop ?? .infinity }
-        if times.count > 32 { let all = times; times = (0..<32).map { all[$0 * all.count / 32] } }
-        let page = URL(fileURLWithPath: out ?? base + ".look.jpg")
-        if sameFile(page, url) || (out != nil && FileManager.default.fileExists(atPath: page.path)) { throw Failure("\(page.path) exists already, choose another name with --out") }
-        try await contactSheet(footage, times: times, to: page)
-        print(page.path)
+        try await pages(footage, times, to: base + ".look", out: out, parts: [0], keep: url)
     case "graphics":
         guard let g = graphicsFolder() else { throw Failure("the folder graphics is missing beside the tool") }
         for (title, place) in [("THEIR OWN, use these first", ownGraphics), ("FOR EVERYBODY, only for a plain number or list", g)] {

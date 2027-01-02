@@ -20,7 +20,7 @@ It remembers what you liked, so the next video needs fewer words.
 
 There are no setup questions. It learns from what you say, from a video you edited before, and from what you change.
 
-The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 3,500 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
+The other video skills I looked at ask for ffmpeg, Whisper, Python, Node or a paid key. This one is about 3,900 lines of Swift on the frameworks that are already in macOS. The video never leaves your Mac.
 
 **Experimental.** Measured on test videos and three conference talks. Dance and several cameras were only tried with recordings made for the test, and no iPhone recording has been tried yet.
 
@@ -41,7 +41,7 @@ mkdir -p ~/.claude/skills
 curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead. Several clips, photos and cutting to music came after v0.2.0: until the next release they are only in the clone.
+That is the finished skill from [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest), under 1 MB. To build it yourself, install Apple's command line tools (`xcode-select --install`, free, a few GB) and clone the repository into the same folder instead. Several clips, photos, cutting to music and the commands `change`, `text`, `note` and `account` came after v0.2.0: until the next release they are only in the clone.
 
 Or as a plugin. In Claude Code:
 
@@ -81,8 +81,9 @@ bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 A wide result is called `me.youtube.mp4`. What you see, from a test video with a computer voice:
 
 ```
-   6.9  [9](sound 0.7s) | 0.5s |
-   8.1  [10]çamuru [11]yorulmak [12]düşündüğümden [13]çok [14]daha [15]zordu | 2.1s |
+9  6s  x (silence 1.2s)
+10-16  7s  [x 10-16: sound çamuru yorulmak düşündüğümden çok daha zordu]
+18-23  13s  Çamur yorulmak sandığım dan daha zordu
 
 ok    length 20.50 s, planned 20.50 s
 ok    0 words cut in half by the plan
@@ -143,7 +144,18 @@ Then Claude looks at the pictures and writes `takes`, one after another:
 
 ## Say what stays
 
-Everything Claude decides is in one file, `me.edit.json`. You can change it by hand and render again. Your recording is only read: a result that would land on it, or on any file under a name you chose, is refused.
+Everything Claude decides is in one file, `me.edit.json`. Change it by hand or in short lines, and render again:
+
+```bash
+bin/talk2reel show me.edit.json                       # sentences with their numbers
+bin/talk2reel change me.edit.json cut 12-15 repeated  # also uncut, keep, fix, set, add, replace, remove
+bin/talk2reel text me.edit.json                       # only what stays, to read
+bin/talk2reel note me.edit.json "the dog stays"       # kept in me.notes.md for a later chat
+```
+
+Claude works the same way, so it never has to read the file with the seconds of every word: for a talk of 3 minutes that is 46,000 characters, the numbered sentences are 4,200. It is shown every sentence, and a picture at least every two seconds; nothing is sorted out before it has looked.
+
+Your recording is only read: a result that would land on it, or on any file under a name you chose, is refused.
 
 | Field | |
 |---|---|
@@ -207,6 +219,14 @@ What you said beats what you showed, and two later corrections beat both. The ne
 
 `bin/talk2reel style` shows everything, `forget` removes one thing or all. It stays in `~/.talk2reel/style.json` on your Mac. `bin/talk2reel skill` writes it as a Claude skill of your own, `my-video-style`, to read, move or share.
 
+### The same style on all your Macs
+
+Your style stays on one Mac unless you ask for more. To have it everywhere, say:
+
+> Save my video style to my Claude account.
+
+Claude packs `style.json` and your own graphics as a small private plugin and saves it to your Claude account after your yes. Claude Code then brings it to every Mac where you sign in with that account, and never overwrites what you changed there. It is not public and in no repository. Some sentences you cut or put back are part of it. When your style has grown, Claude asks whether to save it again. On a Mac that is not yours, delete `~/.talk2reel` when you leave.
+
 It counts and keeps your sentences; there is no trained model behind it. From a long recording Claude first offers two or three moments that stand on their own, and you choose.
 
 ## How it works
@@ -254,12 +274,12 @@ It counts and keeps your sentences; there is no trained model behind it. From a 
 | Is the beat steady? | 2 January 2027, in six real pieces of music: none to 4% of the steps uneven |
 
 ```bash
-swift test                                                   # 47 tests
+swift test                                                   # 51 tests
 mkdir -p .build/tv && swiftc -O -swift-version 5 tests-video/make.swift -o .build/tv/make && swiftc -O tests-video/marks.swift -o .build/tv/marks
 .build/tv/make hdr .build/tv/hdr.mov && python3 tests-video/run.py hdr
 .build/tv/make landscape .build/tv/landscape.mov && python3 tests-video/extras.py vertical
 swiftc -O tests-video/clips.swift -o .build/tv/clips && swiftc -O tests-video/seen.swift -o .build/tv/seen
-.build/tv/clips .build/tv/dance && .build/tv/make vertical .build/tv/vertical.mov && python3 tests-video/takes.py
+.build/tv/clips .build/tv/dance && .build/tv/make vertical .build/tv/vertical.mov && python3 tests-video/takes.py && python3 tests-video/words.py
 ```
 
 ## Limits

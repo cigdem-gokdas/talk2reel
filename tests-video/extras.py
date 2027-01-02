@@ -14,7 +14,7 @@ def colour(t):   # the middle of the picture at t, read from a page with one sma
     if c: sys.exit(o)
     bmp = out[:-3] + "bmp"; subprocess.run(["sips", "-s", "format", "bmp", out, "--out", bmp], capture_output=True)
     b = open(bmp, "rb").read(); at, w, h, bits = struct.unpack("<I", b[10:14])[0], *struct.unpack("<ii", b[18:26]), struct.unpack("<H", b[28:30])[0]
-    n = bits // 8; row = (w * n + 3) // 4 * 4; columns = 4 if shape == "wide" else 8; cw = w // columns; ch = abs(h) // (32 // columns)
+    n = bits // 8; row = (w * n + 3) // 4 * 4; cw = w; ch = abs(h)   # one moment, one picture
     x, y = cw // 2, (ch - 26) // 2 + 2; y = y if h > 0 else abs(h) - 1 - y; q = at + y * row + x * n; return tuple(b[q:q + 3][::-1])
 shutil.copy(os.path.join(work, "landscape.mov"), p("me.mov")); png("red.png", (220, 30, 30)); png("green.png", (30, 180, 60), 600, 900)
 open(p("blue.svg"), "w").write('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#2040d0"/></svg>')

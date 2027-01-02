@@ -9,3 +9,7 @@ __pycache__/
 dist/
 *.assets/
 *.look.jpg
+*.look[0-9]*.jpg
+*.clips*.jpg
+*.silences*.jpg
+*.notes.md

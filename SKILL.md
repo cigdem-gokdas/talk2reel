@@ -24,6 +24,7 @@ What decides, strongest first: what they said about this video, what they said a
 | say something about all their videos: "altyazı istemem", "geçişler hızlı olsun" | `say "altyazı istemem" captions=false`. Their own words, then the settings it means, if any. Taste that has no setting is kept as a sentence and followed by you |
 | give a video they edited before | `study old.mp4 --language tr-TR` (the very first time it takes a minute, macOS prepares its models), then `look old.mp4` and look at the page. Write down with `say` what measuring cannot see: kind of transitions, colours, graphics, mood. Begin such a sentence with "In their old videos:" |
 | correct this video | change `VIDEO.edit.json`, render again. If it sounds like always and not only now, also `say` it |
+| ask for something, or decide something, about this video | `note VIDEO.edit.json "…"`, so that another chat can go on with it |
 | say it is right, or post it | `learn VIDEO.edit.json`. It counts what they kept, removed and asked for. Tell them in one line what it learned |
 | change their mind | `say` the new rule and `forget` the old one by its number |
 
@@ -57,38 +58,70 @@ A style has both shapes in it. Captions are learned for each on its own, so "no 
 ## Steps
 
 1. `transcribe VIDEO --language tr-TR` writes `VIDEO.edit.json` and prints shape, style and transcript. Use the language that is spoken.
-2. `look VIDEO.edit.json` writes a page of small pictures, one for each sentence. Look at it: what is shown, held up or pointed at must not be covered. `sentences VIDEO.edit.json` tells how each sentence was said.
+2. `look VIDEO.edit.json` writes pages of small pictures, one every two seconds at most, with second and sentence. Look at **every** page: what is shown, held up or pointed at must not be covered. `sentences VIDEO.edit.json` tells how each sentence was said.
    Then `look VIDEO.edit.json --silences` and look at every page. This is the step that saves what nobody said aloud, see "See before you cut".
 3. Find the story before you cut anything. In one line each, for yourself: what is this about, which sentence must nobody miss, what would make a stranger stay in the first three seconds. Then choose what stays.
-4. Write cuts, and what the style and the content ask for, into `VIDEO.edit.json`.
-5. `show VIDEO.edit.json` and read what is left as one text. If it does not read as speech, go back.
+4. Write cuts, and what the style and the content ask for, with `change VIDEO.edit.json`, see "The edit". Keep what they asked for and what you decided with `note`.
+5. `text VIDEO.edit.json` prints only what stays, without numbers. Read all of it from beginning to end, every time after cutting. If it does not read as speech, go back.
 6. `render VIDEO.edit.json --draft`, then `look VIDEO.draft.mp4` and look. Repair what is wrong: a covered face or hand, unreadable text, a picture that has nothing to do with the words, a graphic that leaves before it can be read. Repeat until nothing is. The person does not see drafts, and drafts teach nothing.
 7. `render VIDEO.edit.json`, then `check` with the edit and the file that `render` named: `VIDEO.reel.mp4`, or `VIDEO.youtube.mp4` when it is wide. Every line must say `ok`. If words beside the cuts were lost, move those cuts and render again.
 8. Tell them: old and new length, what you cut, what you added and why, which choices came from their style, every place you were unsure about, and the names printed by `render` that have to stand in the post. Ask them to watch it with sound.
+
+## The edit
+
+`VIDEO.edit.json` holds every word with its seconds, far more than you need: 50 minutes of speech can fill your whole memory. **Never read or print it whole, and never write it by hand.** You read and change it through these:
+
+| | |
+|---|---|
+| `show VIDEO.edit.json` | every sentence with the numbers of its first and last item: `12-20  14s  …`. Nothing is left out; when it is long it ends with the command that reads on. Read until the end |
+| `show VIDEO.edit.json --words 12-20` | the numbers inside one sentence. Only where you cut inside it |
+| `text VIDEO.edit.json` | what stays, as plain text |
+| `change VIDEO.edit.json` | everything decided so far, and the notes. Begin here when a video was started in another chat |
+| `change VIDEO.edit.json cut 12-15 repeated` | one change |
+| `note VIDEO.edit.json "wants it under a minute, the dog stays"` | a line in `VIDEO.notes.md` beside the video |
+
+Several changes at once, all or none:
+
+```bash
+bin/talk2reel change VIDEO.edit.json - <<'E'
+cut 12-15 repeated
+cut 9,22,31 um
+keep 33 holds up the cup
+fix 37 Vikimedya
+set captions=false maxPause=0.2
+add shots {"from": 14, "to": 18, "file": "me.assets/uskudar.jpg", "place": "split"}
+E
+```
+
+`uncut 12-15` and `unkeep 33` take back. The lists `shots`, `transitions`, `zooms`, `music`, `chapters` and `takes` know `add`, `replace takes 3 {…}`, `remove zooms 1`, or the whole list at once: `takes […]`. A mistake is named and nothing is changed.
+
+**You see everything.** The tool measures, it does not choose what you get to see: pictures that look alike, dark or blurred ones are on the pages too, and the whole text is in the transcript. So do not skip pages or the end of a long transcript, and say so if you did.
+
+Notes are for the next chat: what they asked for, what was decided and why, what is still open. They belong to the person, like the style: never commit or publish them.
 
 ## See before you cut
 
 The sound does not know what is shown. A cup held up, a face that reacts, a result taken out of the oven, a trick, a screen that changes: all of these can be silent and still be the reason for the video.
 
-- Every silence of a second or more has a number in the transcript: `[33](silence 3.1s, the picture moves)`. An `x` means it leaves. Those where the picture moves or looks different stay until you decide, they stand in `keeps`. The tool only measures movement: somebody who scratches their head moves too, and a product held still does not. So look at the pages of `look --silences` yourself and correct the list.
-- `keeps`: `[{"from": 33, "to": 33, "why": "holds up the cup"}]`. Put in what is worth seeing, take out the rest. `why` says what is seen. Silences before the first and after the last word leave by themselves; keep one if the video opens or ends with a picture.
+- Every silence of a second or more has a number in the transcript: `33  30s  (silence 3.1s, the picture moves)`. An `x` means it leaves. Those where the picture moves or looks different stay until you decide, they stand in `keeps`. The tool only measures movement: somebody who scratches their head moves too, and a product held still does not. So look at the pages of `look --silences` yourself and correct the list.
+- `keep 33 holds up the cup`, `unkeep 33`. Put in what is worth seeing, take out the rest. The words after the number say what is seen. Silences before the first and after the last word leave by themselves; keep one if the video opens or ends with a picture.
 - Before you cut a sentence of more than two seconds, look at its picture too. Poor words over the one good picture of something: keep the picture, or keep it and put the better sentence near it. Cut a `(sound)` only when nothing is happening in it.
 - When you are not sure what a picture shows, look closer: `look VIDEO.mov --from 32 --to 36`.
 - In the draft, check that what you kept is inside the frame: an upright crop follows the face, not the hands.
 
 ## Cutting
 
-`cuts`: `[{"from": 12, "to": 15, "why": "repeated"}]`, item ids, both ends included. Take `why` from this list, so habits can be counted: `um`, `repeated`, `false start`, `filler`, `off topic`, `moment`. Silence is shortened without you, except what stands in `keeps`.
+`cut 12-15 repeated`, both ends included. Take the reason from this list, so habits can be counted: `um`, `repeated`, `false start`, `filler`, `off topic`, `moment`. Silence is shortened without you, except what stands in `keeps`.
 
-- `(sound 0.4s)` is a noise without a word, usually "ııı" or "um". Cut those under 0.9 s unless they sit inside a word that makes no sense without them. A longer one may be speech that was missed. Laughter or applause is often worth keeping.
+- `(9: sound 0.4s)` is a noise without a word, usually "ııı" or "um". Cut those under 0.9 s unless they sit inside a word that makes no sense without them. A longer one may be speech that was missed. Laughter or applause is often worth keeping.
 - When a sentence is said twice, keep the better one, usually the last complete one. Cut false starts back to where the good sentence begins. Cut whole phrases, never one word out of a fluent sentence.
 - Never cut or join so that the speaker says something they did not mean. A cut that removes a "not", a condition or a doubt is wrong.
-- `fixes`: `{"37": "Vikimedya"}` corrects a caption. About one Turkish word in ten is heard wrong, mostly names and endings. Fix what the context makes certain. Ask about names you cannot know.
+- `fix 37 Vikimedya` corrects a caption. About one Turkish word in ten is heard wrong, mostly names and endings. Fix what the context makes certain. Ask about names you cannot know.
 
 **What is important.** The words decide, the voice helps. Candidates: a claim, a number, a result, a turn ("ama sonra"), an answer to the question the video opened with, and sentences marked `louder` or `slower`. Loud alone is not important. Keep what the important sentence needs to be understood, and cut what only repeats it.
 
 **A long video for YouTube.** It is not a long reel. People chose to watch it, so keep the thought whole and the breath in it; `maxPause` 0.5 suits most. Take out what was said twice, what leads nowhere, and every false start.
-- Read the whole transcript first and write its parts in one line each. Then work part by part, with `look VIDEO.edit.json --from 300 --to 600` in seconds for its pictures: one page holds 32, which is too few for a whole long video.
+- Read the whole transcript first and write its parts in one line each. Then work part by part, with `look VIDEO.edit.json --from 300 --to 600` in seconds for its pictures, several pages for each part.
 - The first 20 seconds say what the viewer gets. If the recording begins slowly, cut the slow beginning. Do not move a later sentence to the front, the order of a video stays as it was spoken.
 - Additions are rarer than in a reel: where a new part begins, where something is named that must be seen, where a number counts. Minutes with only the speaker are fine.
 - `chapters`: `[{"before": 8, "title": "Neden başladım"}]`, one for each part, named after what is said there. `render` prints them with their times for the description. YouTube wants at least three, the first at the first word, none under 10 s.
@@ -110,6 +143,8 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 "zooms": [{"from": 39, "to": 43, "scale": 1.25}],
 "music": [{"file": "me.assets/intro.mp3", "under": 18}]
 ```
+
+These are the entries for `add`, one at a time, or for a whole list.
 
 - **shots**: `file` is a picture (also .svg), a clip (.mov, .mp4, silent), a graphic that comes along, or an .html page of your own. `place`: `full` covers everything, `split` shares the picture with the speaker, `card` and `over` find the room beside the head by themselves. `at` puts a card at the `top`, `middle` or `bottom` of that room: choose where the background is calm, never over a logo or writing on the wall. `enter`: `fade`, `cut`, `pop`, `slide`. `motion` for pictures: `in`, `out`, `left`, `right`, `none`. `seconds` if it should not end with the words, `start` for where a clip begins. Leave it at least 1.5 s, and as long as it takes to read twice.
 - **transitions** belong to a cut just before the item `before`. Around the cut: `whip`, `zoom`, `blur`, `flash`, `dip`. After it: `fade`, `push`, `wipe`, `circle`. They mark a change of subject, place or time. Inside one thought a plain cut is better.
@@ -141,5 +176,7 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 ## Limits
 
 It does not tell speakers apart and does not translate. You cannot hear: what you know of the sound comes from the transcript, the digits of `gather` and `check`. Keep the recordings of one edit under 30 minutes together when somebody talks, the sound is held in memory. Pictures are measured five times a second at most, so look closer before you trust a moment.
+
+**On all their Macs.** The style stays on one Mac until they want more. Mention it once, after the first video they like, in one line. When they say yes: `account` packs `style.json` and their graphics as a small private plugin. Tell them that some of their sentences are in it, then save its folder with the `SavePlugin` tool, which asks them before anything is sent, or let them upload it at claude.ai/customize/plugins. Claude Code brings it to every Mac where they sign in and never overwrites what was changed there. After that, ask once when the style has grown, not every time. Never put it into a repository.
 
 `skill` writes the style as a skill of its own, `my-video-style`, which the person can read, move to another Mac or give away. From then on it keeps up by itself. Write it when they ask for it.

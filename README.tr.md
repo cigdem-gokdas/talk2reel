@@ -20,7 +20,7 @@ Neyi sevdiğini hatırlar; sonraki videoda daha az anlatırsın.
 
 Kurulum sorusu yok. Söylediklerinden, daha önce kurguladığın bir videodan ve değiştirdiklerinden öğrenir.
 
-Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 3.500 satır Swift. Videon Mac'inden çıkmaz.
+Baktığım öbür video skill'leri ffmpeg, Whisper, Python, Node ya da ücretli anahtar istiyor. Bu, macOS'te zaten bulunan çatıların üstünde yaklaşık 3.900 satır Swift. Videon Mac'inden çıkmaz.
 
 **Deneysel.** Test videolarında ve üç konferans konuşmasında ölçüldü. Dans ve çok kamera yalnız test için üretilen kayıtlarla denendi, iPhone kaydıyla henüz denenmedi.
 
@@ -41,7 +41,7 @@ mkdir -p ~/.claude/skills
 curl -L https://github.com/cigdem-gokdas/talk2reel/releases/latest/download/talk2reel-skill.tar.gz | tar -xz -C ~/.claude/skills
 ```
 
-Bu, [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla. Birden çok klip, fotoğraf ve müziğe göre kesim v0.2.0'dan sonra geldi: sonraki sürüme kadar yalnız klonda var.
+Bu, [Releases](https://github.com/cigdem-gokdas/talk2reel/releases/latest) sayfasındaki hazır skill, 1 MB'tan küçük. Kendin derlemek istersen Apple'ın komut satırı araçlarını kur (`xcode-select --install`, ücretsiz, birkaç GB) ve depoyu aynı klasöre klonla. Birden çok klip, fotoğraf, müziğe göre kesim ve `change`, `text`, `note`, `account` komutları v0.2.0'dan sonra geldi: sonraki sürüme kadar yalnız klonda var.
 
 Ya da eklenti olarak. Claude Code'da:
 
@@ -78,7 +78,18 @@ bin/talk2reel render ~/Movies/me.edit.json                   # me.reel.mp4 yazar
 bin/talk2reel check ~/Movies/me.edit.json ~/Movies/me.reel.mp4
 ```
 
-Kesimler, görseller, geçişler ve müzik tek dosyada, `me.edit.json` içinde. Elle değiştirip yeniden işleyebilirsin; kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
+Kesimler, görseller, geçişler ve müzik tek dosyada, `me.edit.json` içinde. Elle ya da kısa satırlarla değiştirip yeniden işleyebilirsin:
+
+```bash
+bin/talk2reel show me.edit.json                       # numaralı cümleler
+bin/talk2reel change me.edit.json cut 12-15 repeated  # uncut, keep, fix, set, add, replace, remove da var
+bin/talk2reel text me.edit.json                       # yalnız kalan söz, okumak için
+bin/talk2reel note me.edit.json "köpek kalsın"        # me.notes.md'de durur, sonraki sohbet oradan sürer
+```
+
+Claude da böyle çalışır; her kelimenin saniyesini tutan dosyayı okuması gerekmez: 3 dakikalık konuşmada o dosya 46.000, numaralı cümleler 4.200 karakter. Bütün cümleleri ve en geç iki saniyede bir kareyi görür; o bakmadan hiçbir şey elenmez.
+
+Kaydın yalnız okunur: sonucu onun ya da senin seçtiğin adda duran bir dosyanın üstüne yazmaz. Alanlar ve ayarlar [İngilizce README](README.md#say-what-stays)'de.
 
 ## Dikey, yatay ya da ikisi
 
@@ -139,6 +150,14 @@ Grafikler koddur, görsel üreten bir yapay zekâ yok: Claude senin cümlen içi
 | sonucu düzeltirsin | ikinci seferde: altyazının görünüşü, duraklar, adların yazılışı, geri koyduğun kesimler; hangi geçişi, grafiği, sesi tuttuğun, sildiğin ya da istediğin; parçaların ne kadar sürdüğü, hangi görüntüyü çıkardığın. `bin/talk2reel learn ~/Movies/me.edit.json` |
 
 Söylediğin gösterdiğinden, sonradan iki kez düzelttiğin ikisinden de güçlüdür. `bin/talk2reel style` hepsini gösterir, `forget` birini ya da tümünü siler. Mac'indeki `~/.talk2reel/style.json` dosyasında durur. `bin/talk2reel skill` bunu sana ait bir Claude skill'i olarak yazar: `my-video-style`.
+
+### Aynı tarz bütün Mac'lerinde
+
+Tarzın sen istemedikçe tek Mac'te kalır. Her yerde olsun istersen:
+
+> Video tarzımı Claude hesabıma kaydet.
+
+Claude `style.json` dosyasını ve kendi grafiklerini küçük, özel bir eklenti olarak paketler ve onayınla Claude hesabına kaydeder. Claude Code onu aynı hesapla giriş yaptığın her Mac'e getirir, orada değiştirdiğinin üstüne yazmaz. Herkese açık değildir, hiçbir depoda durmaz. Kestiğin ya da geri koyduğun bazı cümleler içindedir. Tarzın büyüyünce Claude yeniden kaydetmek isteyip istemediğini sorar. Senin olmayan bir Mac'ten ayrılırken `~/.talk2reel` klasörünü sil.
 
 Sayar ve cümlelerini saklar; arkasında eğitilmiş bir model yok. Uzun bir kayıtta Claude önce tek başına anlaşılan iki üç anı önerir, sen seçersin.
 
