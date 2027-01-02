@@ -63,7 +63,9 @@ func seeSilences(_ edit: inout Edit, _ footage: Footage) async throws {
         let q = edit.items[i], near = { (x: Item) in x.kind != .quiet && footage.index(x.start) == footage.index(q.start) }, before = edit.items[..<i].last(where: near), after = edit.items[i...].first(where: near)
         let p = try pictures(q.start, q.end), m = moving(p)
         let around = try [before.map { max($0.start, $0.end - 0.3) }, after.map(\.start)].compactMap { $0 }.compactMap { try pictures($0, $0 + 0.3).first?.grey }
-        let other = p.map { x in around.map { differs(x.grey, $0) }.min() ?? 0 }.reduce(0, +) / Double(max(1, p.count))
+        var other = 0.0
+        for x in p { other += around.map { differs(x.grey, $0) }.min() ?? 0 }
+        other /= Double(max(1, p.count))
         edit.items[i].text = m > 2 * usual + 0.02 ? "moves" : other > 0.2 ? "looks different" : ""
         if ProcessInfo.processInfo.environment["TALK2REEL_MEASURE"] != nil { note(String(format: "%d %.1f-%.1f moves %.3f usual %.3f other %.3f", q.id, q.start, q.end, m, usual, other)) }
         // Before the first and after the last word somebody usually walks to the camera.

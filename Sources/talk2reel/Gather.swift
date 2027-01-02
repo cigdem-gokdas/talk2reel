@@ -8,6 +8,12 @@ func musicBeats(_ edit: Edit, _ folder: URL) async throws -> [Double] {
 }
 func readMusic(_ url: URL) async throws -> Sound { try await readSound(AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])) }
 
+/// What this tool made from the same folder is not a recording.
+private func own(_ name: String) -> Bool {
+    let ends = [".no-music.mp4", ".reel.mp4", ".youtube.mp4", ".draft.mp4", ".look.jpg", ".silences.jpg", ".clips.jpg"]
+    return name == "found.jpg" || ends.contains { name.hasSuffix($0) } || name.range(of: #"\.(clips|silences)\d+\.jpg$"#, options: .regularExpression) != nil
+}
+
 private let films = ["mov", "mp4", "m4v"]
 /// Files and folders, in the order they were recorded.
 func recorded(_ paths: [String]) async throws -> [(url: URL, date: Date?)] {
@@ -17,9 +23,8 @@ func recorded(_ paths: [String]) async throws -> [(url: URL, date: Date?)] {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isFolder) else { throw Failure("cannot find \(u.path)") }
         if !isFolder.boolValue { all.append(u); continue }
-        all += try FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-            // What this tool made from the same folder is not a recording.
-            .filter { f in (films.contains(f.pathExtension.lowercased()) || Footage.isPicture(f)) && ![".no-music.mp4", ".reel.mp4", ".youtube.mp4", ".draft.mp4", ".look.jpg", ".silences.jpg", ".clips.jpg"].contains { f.lastPathComponent.hasSuffix($0) } && f.lastPathComponent.range(of: #"\.(clips|silences)\d+\.jpg$"#, options: .regularExpression) == nil && f.lastPathComponent != "found.jpg" }
+        let inside = try FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        all += inside.filter { (films.contains($0.pathExtension.lowercased()) || Footage.isPicture($0)) && !own($0.lastPathComponent) }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
     var out: [(url: URL, date: Date?)] = []

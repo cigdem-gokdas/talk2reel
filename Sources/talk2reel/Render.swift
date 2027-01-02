@@ -148,8 +148,12 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     let spoken = talk.reduce(0) { $0 + $1.length } > 0.15 * end, led = !spoken && !pieces.isEmpty
     // Scenes with a voice between scenes with music: the voice is measured alone, and the music opens up as soon as it ends.
     let scenes = pieces.isEmpty || talk.isEmpty ? [] : edit.takes.indices.filter { edit.takes[$0].talk }.compactMap { edit.window(take: $0 + 1, spans) }
-    let said = Sound(scenes.flatMap { s in mix.samples[min(mix.samples.count, 2 * Int(s.start * Double(Sound.rate)))..<min(mix.samples.count, 2 * Int(s.end * Double(Sound.rate)))] })
-    let level = scenes.isEmpty ? nil : said.loudness()
+    var said: [Float] = []
+    for s in scenes {
+        let a = min(mix.samples.count, 2 * Int(s.start * Double(Sound.rate))), b = min(mix.samples.count, 2 * Int(s.end * Double(Sound.rate)))
+        said += mix.samples[a..<b]
+    }
+    let level = scenes.isEmpty ? nil : Sound(said).loudness()
     if let level { mix.amplify(max(-30, min(30, set.loudness - level))) }
     else if led { mix.normalise(to: set.loudness - 14, atMost: 12) } else { mix.normalise(to: set.loudness, atMost: spoken ? 30 : 15) }
     let voiceAlone = level != nil ? set.loudness : pieces.isEmpty ? nil : led ? set.loudness : mix.loudness()   // music is measured against the voice, not against other music

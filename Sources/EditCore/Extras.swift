@@ -192,7 +192,11 @@ public func sentences(_ edit: Edit, _ env: Envelope) -> [Sentence] {
         if let last = groups.last?.last, !(".?!…".contains(last.text.last ?? " ") || i.start - last.end > 0.7) { groups[groups.count - 1].append(i) } else { groups.append([i]) }
     }
     func level(_ g: [Item]) -> Double {
-        let loud = g.flatMap { i in env.db[min(env.db.count, Int(i.start / Envelope.hop))..<min(env.db.count, max(Int(i.start / Envelope.hop), Int(i.end / Envelope.hop)))] }.filter { $0 > env.threshold }
+        var loud: [Double] = []
+        for i in g {
+            let a = min(env.db.count, Int(i.start / Envelope.hop)), b = min(env.db.count, max(a, Int(i.end / Envelope.hop)))
+            loud += env.db[a..<b].filter { $0 > env.threshold }
+        }
         return loud.isEmpty ? env.threshold : loud.reduce(0, +) / Double(loud.count)
     }
     let levels = groups.map(level), usual = levels.sorted().dropFirst(levels.count / 2).first ?? 0

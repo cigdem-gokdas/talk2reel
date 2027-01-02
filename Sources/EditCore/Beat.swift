@@ -71,7 +71,10 @@ extension Sound {
         let k = Int(best.lag), bend = marks[k - 1] - 2 * marks[k] + marks[k + 1]
         let lag = best.lag + (bend < 0 ? max(-0.5, min(0.5, 0.5 * (marks[k - 1] - marks[k + 1]) / bend)) : 0)
         // A peak may lie 10 ms beside its beat.
-        let soft = o.indices.map { i in Double(o[i]) + 0.5 * Double((i > 0 ? o[i - 1] : 0) + (i + 1 < o.count ? o[i + 1] : 0)) }
+        let soft: [Double] = o.indices.map { i -> Double in
+            let left: Float = i > 0 ? o[i - 1] : 0, right: Float = i + 1 < o.count ? o[i + 1] : 0
+            return Double(o[i]) + 0.5 * Double(left + right)
+        }
         var score = soft, from = [Int](repeating: -1, count: o.count)
         let near = Int(lag / 2), far = Int(2 * lag)
         // Measured on six pieces: with 60 up to a quarter of the steps were uneven, with 1000 nearly none.
@@ -100,12 +103,23 @@ extension Sound {
         out.times = line.map { max(0, fine($0) / 100 + 0.012) }
         out.tempo = 60 * Double(out.times.count - 1) / (out.times.last! - out.times.first!)
         let deep = onsets(self, low: true)
-        func weight(_ p: Int) -> Double { stride(from: p, to: line.count, by: 4).reduce(0) { s, i in s + Double(deep[max(0, line[i] - 2)...min(deep.count - 1, line[i] + 2)].max() ?? 0) } / Double((line.count - p + 3) / 4) }
+        func weight(_ p: Int) -> Double {
+            var sum = 0.0, n = 0
+            for i in stride(from: p, to: line.count, by: 4) {
+                let a: Int = max(0, line[i] - 2), b: Int = min(deep.count - 1, line[i] + 2)
+                if a <= b { sum += Double(deep[a...b].max() ?? 0) }
+                n += 1
+            }
+            return n == 0 ? 0 : sum / Double(n)
+        }
         out.first = (0..<4).max { weight($0) < weight($1) } ?? 0
         for i in stride(from: out.first, to: out.times.count, by: 4) {
-            let a = Int(out.times[i] * 100), b = min(env.db.count, Int((i + 4 < out.times.count ? out.times[i + 4] : out.times[i] + 4 * lag / 100) * 100))
+            let next: Double = i + 4 < out.times.count ? out.times[i + 4] : out.times[i] + 4 * lag / 100
+            let a = Int(out.times[i] * 100), b = min(env.db.count, Int(next * 100))
             guard b > a else { break }
-            out.bars.append(.init(start: out.times[i], level: 10 * log10(env.db[a..<b].reduce(0) { $0 + pow(10, $1 / 10) } / Double(b - a))))
+            var power = 0.0
+            for d in env.db[a..<b] { power += pow(10, d / 10) }
+            out.bars.append(.init(start: out.times[i], level: 10 * log10(power / Double(b - a))))
         }
         return out
     }
