@@ -116,3 +116,15 @@ private func day(_ n: Double) -> Date { Date(timeIntervalSinceReferenceDate: n *
     var e = s.start(); s.colour(&e, from: day)
     #expect(e.accent == "#CC2222" && e.paper == day.paper && e.captionActive == day.active)
 }
+
+@Test func aMontageTeachesItsPace() throws {
+    var first = Edit(source: "/t/a.mov", language: "tr-TR", duration: 30, items: [])
+    first.clips = [Recording(file: "/t/a.mov", start: 0, length: 20), Recording(file: "/t/b.jpg", start: 21, length: 8)]
+    func take(_ clip: Int, _ from: Double, _ beats: Int, _ why: String) -> Take { var t = Take(clip: clip, from: from, beats: beats); t.why = why; return t }
+    first.takes = [take(1, 0, 4, "sea"), take(1, 5, 4, "feet"), take(2, 0, 4, "ticket")]
+    var last = first; last.takes = [take(1, 0, 2, "sea"), take(2, 0, 2, "ticket"), take(1, 9, 2, "dog")]; last.takes[0].push = 1.1
+    let l = try Lesson(proposal: first, final: last)
+    #expect(l.beats == 2 && l.seconds == nil && l.removed == ["(picture) feet"] && l.restored == ["(picture) dog"])
+    #expect(l.made["camera push"] == [0, 1] && l.made["photo"] == [1, 1] && abs(l.minutes - 3.0 / 60) < 0.001)
+    var s = Style(); s.learn(l); #expect(s.summary().contains("usually stays 2.0 beats"))
+}

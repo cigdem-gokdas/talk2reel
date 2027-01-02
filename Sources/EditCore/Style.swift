@@ -17,12 +17,15 @@ public struct Lesson: Codable, Equatable, Sendable {
     public var date = Date.distantPast
     /// Settings the person gave another value than they were shown.
     public var changed: [String] = []
+    /// In a video made of takes: how long one without speech usually is, in seconds and, if it was given so, in beats.
+    public var seconds: Double?
+    public var beats: Double?
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Name.self)
         id = try c.decode(String.self, forKey: Name("id")); settings = try c.get("settings", Settings()); reasons = try c.get("reasons", [:])
         restored = try c.get("restored", []); removed = try c.get("removed", []); spellings = try c.get("spellings", [:])
-        made = try c.get("made", [:]); minutes = try c.get("minutes", 0); date = try c.get("date", .distantPast); changed = try c.get("changed", [])
+        made = try c.get("made", [:]); minutes = try c.get("minutes", 0); date = try c.get("date", .distantPast); changed = try c.get("changed", []); seconds = try c.get("seconds", nil); beats = try c.get("beats", nil)
     }
 
     /// `name` tells apart several videos made out of one recording.
@@ -32,7 +35,15 @@ public struct Lesson: Codable, Equatable, Sendable {
         settings = final.settings; self.date = date
         changed = Settings.fields.filter { $0.get(proposal.settings) != $0.get(final.settings) }.map(\.name)
         let words = final.items.filter { !final.isCut($0) }
-        minutes = words.reduce(0) { $0 + $1.end - $1.start } / 60
+        // Without its music at hand a beat counts as half a second.
+        func long(_ t: Take) -> Double {
+            if t.talk { let all = final.recordings[max(0, min(final.recordings.count, t.clip) - 1)].length; return (t.to ?? all) - (t.from ?? 0) }
+            return t.seconds ?? t.beats.map { Double($0) / 2 } ?? ((t.to ?? 0) - (t.from ?? 0)) / max(0.1, t.speed)
+        }
+        func middle(_ v: [Double]) -> Double? { v.isEmpty ? nil : v.sorted()[v.count / 2] }
+        let seen = final.takes.filter { !$0.talk }
+        seconds = middle(seen.filter { $0.beats == nil }.map(long)); beats = middle(seen.compactMap(\.beats).map(Double.init))
+        minutes = (final.takes.isEmpty ? words.reduce(0) { $0 + $1.end - $1.start } : final.takes.reduce(0) { $0 + long($1) }) / 60
         let first = proposal.made(), last = final.made()
         for k in Set(first.keys).union(last.keys) { made[k] = [first[k] ?? 0, last[k] ?? 0] }
         reasons = [:]
@@ -51,6 +62,11 @@ public struct Lesson: Codable, Equatable, Sendable {
             return out.map { $0.prefix(12).joined(separator: " ") }
         }
         restored = runs(proposal, final); removed = runs(final, proposal)
+        // A take is the same when it shows about the same moment.
+        func only(_ a: Edit, _ b: Edit) -> [String] {
+            a.takes.filter { t in !t.why.isEmpty && !b.takes.contains { $0.clip == t.clip && ($0.why == t.why || abs(($0.from ?? 0) - (t.from ?? 0)) < 1) } }.map { "(picture) " + $0.why }
+        }
+        removed += only(proposal, final); restored += only(final, proposal)
         spellings = [:]
         for i in final.items {
             let k = String(i.id)
@@ -213,6 +229,8 @@ public struct Style: Codable, Equatable, Sendable {
             out.append("\nWhat they think of things you add:")
             for k in t { out.append(String(format: "  %@: shown %d, kept %d, asked for %d more, %.1f a minute. %@", k.kind, k.shown, k.stayed, k.added, k.perMinute, k.verdict)) }
         }
+        func pace(_ v: [Double], _ unit: String) { if let m = v.isEmpty ? nil : v.sorted()[v.count / 2] { out.append(String(format: "\nA take without speech usually stays %.1f %@ (%@)", m, unit, count(v.count, "video"))) } }
+        pace(lessons.suffix(8).compactMap(\.beats), "beats"); pace(lessons.suffix(8).compactMap(\.seconds), "seconds")
         let r = reasons()
         if !r.isEmpty { out.append("\nCuts:") }
         for r in r {

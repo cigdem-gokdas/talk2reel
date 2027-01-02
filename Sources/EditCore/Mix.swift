@@ -25,7 +25,7 @@ extension Sound {
         var lift = talk[0] ? 0.0 : m.lift
         for k in 0..<(b - a) {
             let wanted = talk[k / 480] ? 0 : m.lift
-            lift += max(-40 / Double(Sound.rate), min(12 / Double(Sound.rate), wanted - lift))   // down fast, up slowly
+            lift += max(-40 / Double(Sound.rate), min((hard ? 30 : 12) / Double(Sound.rate), wanted - lift))   // down fast, up slowly
             let edge = min(1, Double(k) / ((hard ? 0.01 : 0.4) * Double(Sound.rate)), Double(b - a - k) / (1.5 * Double(Sound.rate)))
             let gain = Float(pow(10, (base + lift) / 20) * edge)
             let p = k % turn, over = k >= turn && p < cross

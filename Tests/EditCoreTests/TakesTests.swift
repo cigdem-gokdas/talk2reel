@@ -75,7 +75,7 @@ private func drums(tempo: Double, from: Double, seconds: Double, noise: Float = 
     #expect(abs(b.tempo - tempo) < 0.6, "\(b.tempo)")
     let off = b.times.map { t in let k = ((t - 0.7) * tempo / 60).rounded(); return abs(t - 0.7 - k * 60 / tempo) }
     #expect(off.max()! < 0.02, "worst \(off.max()!)")
-    #expect(b.first == 0 && abs(b.times.count - Int(15.1 * tempo / 60)) <= 2)
+    #expect(b.first == 0 && abs(b.times.count - Int(15.1 * tempo / 60)) <= 2, "first \(b.first), \(b.times.count) beats, \(b.times.prefix(3))")
 }
 
 @Test func aRecordingFindsItsPlaceInTheSong() throws {
@@ -86,4 +86,11 @@ private func drums(tempo: Double, from: Double, seconds: Double, noise: Float = 
     for i in room.samples.indices { room.samples[i] = 0.2 * room.samples[i] + .random(in: -0.02...0.02, using: &r) }
     let p = try #require(room.place(in: song))
     #expect(abs(p.offset - 12.125) < 0.01, "\(p.offset)"); #expect(p.sure > 0.3, "\(p.sure)")
+}
+
+@Test func aLineLeavesWithItsTake() throws {
+    var e = trip(); e.items = [word(1, "bir", 1, 1.4), word(2, "iki", 1.5, 1.95)]
+    e.takes = [Take(clip: 1, from: 0.9, to: 2), Take(clip: 2, from: 0, to: 2)]
+    let p = try e.planned(still), c = captions(p.edit, p.spans)
+    #expect(c.count == 1 && c[0].end <= p.spans[0].out + 0.001, "\(c)")
 }

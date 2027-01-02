@@ -183,6 +183,10 @@ public func captions(_ edit: Edit, _ spans: [Span]) -> [Caption] {
     out.sort { $0.start < $1.start }   // takes may come in another order than they were said
     // Stay on screen until the next line, at most half a second longer.
     for i in out.indices { out[i].end = min(out[i].end + 0.5, i + 1 < out.count ? out[i + 1].start : .infinity) }
+    // A line leaves together with the take in which it was said.
+    var at = 0.0, scenes: [(take: Int, end: Double)] = []
+    for s in spans { at += s.out; if let t = s.take { if scenes.last?.take == t { scenes[scenes.count - 1].end = at } else { scenes.append((t, at)) } } }
+    for i in out.indices { if let s = scenes.first(where: { $0.end > out[i].start + 0.01 }) { out[i].end = min(out[i].end, s.end) } }
     return out
 }
 

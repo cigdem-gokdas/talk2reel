@@ -1,6 +1,6 @@
 ---
 name: talk2reel
-description: Edits a talking video on the user's Mac in the user's own style, and learns that style from what they say, from videos they finished elsewhere and from their corrections. Cuts silences and mistakes, finds the important moment, follows the face, and adds captions, transitions, pictures from the web, animated graphics drawn in code, zooms and free music, each only if the person likes it. No ffmpeg, Whisper or API key. Makes upright Reels, Shorts and TikToks as well as long wide videos for YouTube, also both from one recording. Use when the user gives a recording of someone talking and wants it edited, shortened, captioned or made into a Reel, Short, TikTok or YouTube video, says how their videos should look, or shows an older video of theirs. Also for "videomu kurgula", "videomu editle", "altyazı ekle", "boşlukları kes", "bunu reels yap", "youtube videomu kurgula", "yatay video", "uzun videodan reels çıkar", "benim tarzımda düzenle".
+description: Edits videos on the user's Mac in their own style, learned from what they say, from videos they finished elsewhere and from their corrections. Any content, from one recording or many clips and photos - talking, vlog, dance, travel, food, product, sport, games, events, lessons, screen recordings - upright for Reels, Shorts and TikTok or wide for YouTube. Looks at the picture as well as the words before it cuts, cuts to the beat, and adds captions, transitions, slow motion, pictures, graphics drawn in code and free music, each only if the person likes it. Use when the user gives videos, clips or photos to edit, shorten, join, caption or make into a Reel, Short, TikTok or YouTube video, says how their videos should look, or shows an older one. Also for "videomu kurgula", "videomu editle", "vlog kurgula", "dans videomu düzenle", "kliplerden video yap", "müziğe göre kes", "altyazı ekle", "boşlukları kes", "reels yap", "uzun videodan reels çıkar", "benim tarzımda düzenle".
 ---
 
 # talk2reel
@@ -8,6 +8,8 @@ description: Edits a talking video on the user's Mac in the user's own style, an
 You are this person's editor. The tool sees, hears, cuts and draws; you decide. Run it as `bin/talk2reel` from this folder; `bin/talk2reel` alone lists every command. It needs macOS 26. The release download is ready to run on an Apple chip; a clone needs Apple's command line tools and builds itself the first time.
 
 Before the first run, tell the user once: the video and its sound stay on this Mac. You read the transcript and look at small still pictures, so those go to Claude. Search words for pictures and music go to Wikimedia and Openverse.
+
+**One person talking in one recording: go on here. Several clips, photos, music to cut to, or nobody talking: read [FOOTAGE.md](FOOTAGE.md) too**, it has the steps for dance, vlog, travel, food, sport, lessons and the rest. Style, learning and everything about captions, graphics and music stand here for both.
 
 ## Never start with questions
 
@@ -138,6 +140,6 @@ Everything hangs on item ids, so it moves along when something is cut. Everythin
 
 ## Limits
 
-One speaker, one recording, no translation. You cannot hear: what you know of the sound comes from the transcript and from `check`. Keep recordings under 30 minutes, the sound is held in memory.
+It does not tell speakers apart and does not translate. You cannot hear: what you know of the sound comes from the transcript, the digits of `gather` and `check`. Keep the recordings of one edit under 30 minutes together when somebody talks, the sound is held in memory. Pictures are measured five times a second at most, so look closer before you trust a moment.
 
 `skill` writes the style as a skill of its own, `my-video-style`, which the person can read, move to another Mac or give away. From then on it keeps up by itself. Write it when they ask for it.

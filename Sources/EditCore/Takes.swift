@@ -9,6 +9,8 @@ public struct Recording: Codable, Equatable, Sendable {
     /// When the same song is heard in it: the second of the song at which this recording begins.
     public var offset: Double?
     public init(file: String, start: Double, length: Double, offset: Double? = nil) { self.file = file; self.start = start; self.length = length; self.offset = offset }
+    public var photo: Bool { Self.isPhoto(file) }
+    public static func isPhoto(_ name: String) -> Bool { ["jpg", "jpeg", "png", "heic", "webp", "tif", "tiff"].contains((name as NSString).pathExtension.lowercased()) }
 }
 
 /// A piece of a recording, chosen by what is seen. Takes follow each other in the order of the list.
@@ -71,7 +73,7 @@ extension Edit {
             if t.talk, t.speed != 1 { out.append("\(n): speech keeps its speed, take away talk or speed") }
             if !t.talk, [t.to != nil && t.from != nil, t.beats != nil, t.seconds != nil].filter({ $0 }).count != 1 { out.append("\(n): needs its length in exactly one way: from and to, or beats, or seconds") }
             if t.beats != nil, music.isEmpty { out.append("\(n): beats need music") }
-            if t.from == nil, !t.talk, r.offset == nil { out.append("\(n): needs from, because clip \(t.clip) has no place in the music") }
+            if t.from == nil, !t.talk, r.offset == nil, !r.photo { out.append("\(n): needs from, because clip \(t.clip) has no place in the music") }
         }
         return out
     }
@@ -106,8 +108,8 @@ extension Edit {
             } else if let s = t.seconds { long = Int((s * fps).rounded()) } else { long = Int(((t.to! - t.from!) / t.speed * fps).rounded()) }
             long = max(1, long)
             let need = Double(long) / fps * t.speed
-            var a = t.from ?? now + first - (r.offset ?? 0)
-            if t.from == nil, a < -frame || a + need > r.length + frame {
+            var a = t.from ?? (r.photo ? 0 : now + first - (r.offset ?? 0))
+            if t.from == nil, !r.photo, a < -frame || a + need > r.length + frame {
                 bad.append(String(format: "take %d: clip %d does not show %.1f to %.1f s of the song, only %.1f to %.1f", n + 1, t.clip, now + first, now + first + need, r.offset ?? 0, (r.offset ?? 0) + r.length)); continue
             }
             if need > r.length + 2 * frame { bad.append(String(format: "take %d: needs %.1f s, clip %d is only %.1f s long", n + 1, need, t.clip, r.length)); continue }
@@ -128,9 +130,9 @@ extension Edit {
             spans.append(s); at += long
         }
         if !bad.isEmpty { throw Mistakes(list: bad) }
-        // From here on an item counts as cut when no take shows it whole and at its own speed.
+        // From here on an item counts as cut when no take shows it whole and at its own speed. Under music only a take with `talk` is there to be understood.
         var out = self
-        let gone = items.filter { i in !spans.contains { $0.speed == 1 && $0.volume > 0 && $0.start <= i.start + frame && $0.end >= i.end - frame - 1e-9 } }.map(\.id)
+        let gone = items.filter { i in !spans.contains { (music.isEmpty || takes[$0.take! - 1].talk) && $0.speed == 1 && $0.volume > 0 && $0.start <= i.start + frame && $0.end >= i.end - frame - 1e-9 } }.map(\.id)
         out.cuts = []; out.keeps = (items.first?.id).map { [Keep(from: $0, to: items.last!.id)] } ?? []
         for g in gone { if let l = out.cuts.last, l.to == g - 1 { out.cuts[out.cuts.count - 1].to = g } else { out.cuts.append(Cut(from: g, to: g)) } }
         return (out, spans)

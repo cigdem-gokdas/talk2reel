@@ -19,7 +19,7 @@ func recorded(_ paths: [String]) async throws -> [(url: URL, date: Date?)] {
         if !isFolder.boolValue { all.append(u); continue }
         all += try FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
             // What this tool made from the same folder is not a recording.
-            .filter { f in (films.contains(f.pathExtension.lowercased()) || Footage.isPicture(f)) && ![".reel.mp4", ".youtube.mp4", ".draft.mp4", ".look.jpg", ".silences.jpg", ".clips.jpg"].contains { f.lastPathComponent.hasSuffix($0) } && f.lastPathComponent.range(of: #"\.(clips|silences)\d+\.jpg$"#, options: .regularExpression) == nil && f.lastPathComponent != "found.jpg" }
+            .filter { f in (films.contains(f.pathExtension.lowercased()) || Footage.isPicture(f)) && ![".no-music.mp4", ".reel.mp4", ".youtube.mp4", ".draft.mp4", ".look.jpg", ".silences.jpg", ".clips.jpg"].contains { f.lastPathComponent.hasSuffix($0) } && f.lastPathComponent.range(of: #"\.(clips|silences)\d+\.jpg$"#, options: .regularExpression) == nil && f.lastPathComponent != "found.jpg" }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
     var out: [(url: URL, date: Date?)] = []
@@ -38,10 +38,10 @@ func recorded(_ paths: [String]) async throws -> [(url: URL, date: Date?)] {
 }
 
 /// How much happens in every second, 0 to 9.
-func activity(_ footage: Footage, _ i: Int, every: Int) throws -> String {
+func activity(_ footage: Footage, _ i: Int, every: Double) throws -> String {
     let p = footage.parts[i]
-    return try stride(from: 0.0, to: max(0.5, p.length - 0.4), by: Double(every)).map { t in
-        String(min(9, Int(12 * moving(try tiny(footage, p.start + t, p.start + min(p.length, t + 1))).squareRoot())))
+    return try stride(from: 0.0, to: max(0.5, p.length - 0.4), by: every).map { t in
+        String(min(9, Int(12 * moving(try tiny(footage, p.start + t, p.start + min(p.length, t + 0.7))).squareRoot())))
     }.joined()
 }
 
@@ -63,9 +63,12 @@ func gather(_ files: [(url: URL, date: Date?)], listen: Bool, language: String) 
 
 /// What is there, in few lines: the one who edits chooses from this and from the pictures.
 func survey(_ edit: Edit, _ footage: Footage, _ files: [(url: URL, date: Date?)]) async throws {
-    let env = try await footage.sound().envelope(), step = max(1, Int((footage.length / 600).rounded(.up)))
+    let env = try await footage.sound().envelope(), moment = { (p: Footage.Part) -> Double in
+        // A long or heavy clip is looked at less often, so a trip is surveyed in a minute or two.
+        max(1, (footage.length / 400).rounded(.up), (p.length * p.size.width * p.size.height * p.rate / (3840 * 2160 * 30) / 120).rounded(.up))
+    }
     let day = DateFormatter(); day.dateFormat = "yyyy-MM-dd HH:mm"
-    print("CLIPS. moves and sound: one digit \(step == 1 ? "a second" : "every \(step) seconds"), 0 nothing, 9 very much. Seconds are those of the clip")
+    print("CLIPS. moves and sound: one digit a second if nothing else is said, 0 nothing, 9 very much. Seconds are those of the clip")
     let said = sentences(edit, env)
     for (i, r) in edit.clips.enumerated() {
         let p = footage.parts[i], s = footage.seen(i), photo = Footage.isPicture(URL(fileURLWithPath: r.file)), date = files.first { $0.url.path == r.file }?.date
@@ -75,11 +78,11 @@ func survey(_ edit: Edit, _ footage: Footage, _ files: [(url: URL, date: Date?)]
         if let o = r.offset { line += String(format: "  shows %.2f to %.2f s of the song", o, o + r.length) }
         print(line)
         if photo { continue }
-        let levels = stride(from: 0.0, to: max(0.5, r.length - 0.4), by: Double(step)).map { t -> String in
-            let a = min(env.db.count, Int((r.start + t) * 100)), b = min(env.db.count, a + 100)
+        let step = moment(p), levels = stride(from: 0.0, to: max(0.5, r.length - 0.4), by: step).map { t -> String in
+            let a = min(env.db.count, Int((r.start + t) * 100)), b = min(env.db.count, a + Int(100 * step))
             return a < b ? String(min(9, max(0, Int((env.db[a..<b].max()! + 60) / 5.5)))) : "0"
         }.joined()
-        print("    moves \(try activity(footage, i, every: step))" + (p.heard ? "  sound \(levels)" : "  no sound"))
+        print((step > 1 ? "    every \(Int(step)) s: " : "    ") + "moves \(try activity(footage, i, every: step))" + (p.heard ? "  sound \(levels)" : "  no sound"))
         for t in said where t.start >= r.start && t.start < r.start + r.length { print(String(format: "    %.1f-%.1f  [%d-%d] ", t.start - r.start, t.end - r.start, t.from, t.to) + "\"\(t.text)\"") }
     }
 }

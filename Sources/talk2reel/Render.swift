@@ -11,7 +11,7 @@ func sameFile(_ a: URL, _ b: URL) -> Bool {
 
 /// `replace` is only for the name this tool chose itself. A file that was there under a chosen name stays.
 /// A draft is half the size: quick, for looking at before the person sees anything.
-func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool = false) async throws {
+func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool = false, mute: Bool = false) async throws {
     var edit = whole
     if draft { edit.settings.width = whole.settings.width / 4 * 2; edit.settings.height = whole.settings.height / 4 * 2 }
     let problems = edit.problems()
@@ -26,7 +26,8 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     // One copy only: an hour of sound is more than a gigabyte.
     var mix = try await footage.sound()
     let sound = mix.envelope()
-    let pieces = try edit.music.map { (music: $0, file: try locate($0.file, folder)) }
+    // `mute`: the cuts still lie on the beats, but the song is added elsewhere.
+    let pieces = try (mute ? [] : edit.music).map { (music: $0, file: try locate($0.file, folder)) }
     let spans: [Span]
     (edit, spans) = try edit.planned(sound, beats: try await musicBeats(edit, folder))
     let broken = brokenWords(edit, spans)
@@ -145,14 +146,19 @@ func render(_ whole: Edit, to out: URL, replace: Bool, folder: URL, draft: Bool 
     let end = Double(total) / Double(fps)
     // Where somebody talks the voice leads. Without a word the music does, and what the camera heard lies under it.
     let spoken = talk.reduce(0) { $0 + $1.length } > 0.15 * end, led = !spoken && !pieces.isEmpty
-    if led { mix.normalise(to: set.loudness - 14, atMost: 12) } else { mix.normalise(to: set.loudness, atMost: spoken ? 30 : 15) }
-    let voiceAlone = pieces.isEmpty ? nil : led ? set.loudness : mix.loudness()   // music is measured against the voice, not against other music
+    // Scenes with a voice between scenes with music: the voice is measured alone, and the music opens up as soon as it ends.
+    let scenes = pieces.isEmpty || talk.isEmpty ? [] : edit.takes.indices.filter { edit.takes[$0].talk }.compactMap { edit.window(take: $0 + 1, spans) }
+    let said = Sound(scenes.flatMap { s in mix.samples[min(mix.samples.count, 2 * Int(s.start * Double(Sound.rate)))..<min(mix.samples.count, 2 * Int(s.end * Double(Sound.rate)))] })
+    let level = scenes.isEmpty ? nil : said.loudness()
+    if let level { mix.amplify(max(-30, min(30, set.loudness - level))) }
+    else if led { mix.normalise(to: set.loudness - 14, atMost: 12) } else { mix.normalise(to: set.loudness, atMost: spoken ? 30 : 15) }
+    let voiceAlone = level != nil ? set.loudness : pieces.isEmpty ? nil : led ? set.loudness : mix.loudness()   // music is measured against the voice, not against other music
     for p in pieces {
         let tune = try await readSound(AVURLAsset(url: p.file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
         let w = p.music.from.flatMap { a in p.music.to.flatMap { edit.window(a, $0, spans) } } ?? Span(0, end)
         var m = p.music
-        if led { m.under = 0; m.lift = 0 }
-        mix.add(tune, m, in: w, speech: talk, voice: voiceAlone, hard: !edit.takes.isEmpty)
+        if level != nil { m.lift = max(m.lift, m.under - 2) } else if led { m.under = 0; m.lift = 0 }
+        mix.add(tune, m, in: w, speech: level != nil ? scenes : talk, voice: voiceAlone, hard: !edit.takes.isEmpty)
     }
     for e in stage.effects { mix.add(effect: e.name, at: e.time) }
     if !pieces.isEmpty || !stage.effects.isEmpty { mix.normalise(to: set.loudness) }

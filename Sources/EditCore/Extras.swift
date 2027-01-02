@@ -167,6 +167,12 @@ extension Edit {
         for s in shots.map(\.sound) + transitions.map(\.sound) + takes.map(\.sound) where !s.isEmpty { n["sound \(s)", default: 0] += 1 }
         if !zooms.isEmpty { n["zoom on a sentence"] = zooms.count }
         if !music.isEmpty { n["music"] = music.count }
+        for t in takes {
+            if recordings.indices.contains(t.clip - 1), recordings[t.clip - 1].photo { n["photo", default: 0] += 1 }
+            if t.push != 1 { n["camera push", default: 0] += 1 }
+            if t.speed < 1 { n["slow motion", default: 0] += 1 }
+            if t.speed > 1 { n["sped up", default: 0] += 1 }
+        }
         return n
     }
 }

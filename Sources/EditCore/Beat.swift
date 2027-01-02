@@ -74,7 +74,8 @@ extension Sound {
         let soft = o.indices.map { i in Double(o[i]) + 0.5 * Double((i > 0 ? o[i - 1] : 0) + (i + 1 < o.count ? o[i + 1] : 0)) }
         var score = soft, from = [Int](repeating: -1, count: o.count)
         let near = Int(lag / 2), far = Int(2 * lag)
-        let cost = (0...far).map { d in d < near ? 0 : -60 * pow(log(Double(d) / lag), 2) }
+        // Measured on six pieces: with 60 up to a quarter of the steps were uneven, with 1000 nearly none.
+        let cost = (0...far).map { d in d < near ? 0 : -1000 * pow(log(Double(d) / lag), 2) }
         for i in near..<o.count {
             var top = (-Double.infinity, -1)
             for d in near...far where i - d >= 0 { let v = score[i - d] + cost[d]; if v > top.0 { top = (v, i - d) } }
@@ -84,9 +85,10 @@ extension Sound {
         while at >= 0 { line.append(at); at = from[at] }
         line.reverse()
         // Silence at the beginning and the end has no beats.
-        let usual = line.map { soft[$0] }.reduce(0, +) / Double(max(1, line.count))
-        while let f = line.first, soft[f] < 0.15 * usual { line.removeFirst() }
-        while let l = line.last, soft[l] < 0.15 * usual { line.removeLast() }
+        let env = envelope(), usual = line.map { soft[$0] }.reduce(0, +) / Double(max(1, line.count)), loud = env.db.sorted()[env.db.count * 9 / 10]
+        func empty(_ i: Int) -> Bool { soft[i] < 0.15 * usual || (env.db[min(i, env.db.count - 1)..<min(i + 12, env.db.count)].max() ?? -100) < loud - 22 }
+        while let f = line.first, empty(f) { line.removeFirst() }
+        while let l = line.last, empty(l) { line.removeLast() }
         guard line.count > 4 else { return Beats() }
         // Between the two hundredths where the peak really lies.
         func fine(_ i: Int) -> Double {
@@ -100,7 +102,6 @@ extension Sound {
         let deep = onsets(self, low: true)
         func weight(_ p: Int) -> Double { stride(from: p, to: line.count, by: 4).reduce(0) { s, i in s + Double(deep[max(0, line[i] - 2)...min(deep.count - 1, line[i] + 2)].max() ?? 0) } / Double((line.count - p + 3) / 4) }
         out.first = (0..<4).max { weight($0) < weight($1) } ?? 0
-        let env = envelope()
         for i in stride(from: out.first, to: out.times.count, by: 4) {
             let a = Int(out.times[i] * 100), b = min(env.db.count, Int((i + 4 < out.times.count ? out.times[i + 4] : out.times[i] + 4 * lag / 100) * 100))
             guard b > a else { break }

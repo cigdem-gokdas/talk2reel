@@ -16,7 +16,8 @@ See and hear
   talk2reel look <video.edit.json> --silences       every silence of a second or more, three pictures each
   talk2reel look <trip.edit.json> [--clip 3]        pictures of all clips, or many of one. Then --from and --to are its seconds
 Make
-  talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft]
+  talk2reel render <video.edit.json> [--out video.reel.mp4] [--draft] [--no-music]
+                                         --no-music: the same cuts, but the song is left for the app where it is posted
   talk2reel version <video.edit.json> [--shape vertical|wide|square] [--from id] [--to id] [--out name.edit.json]
                                          another video from the same recording: a moment of it, another shape, or both
   talk2reel check <video.edit.json> <result.mp4>
@@ -106,7 +107,10 @@ func show(_ edit: Edit) {
 }
 
 func check(_ whole: Edit, _ result: URL, folder: URL) async throws -> Bool {
-    let (edit, spans) = try whole.planned(try await Footage(whole).sound().envelope(), beats: try await musicBeats(whole, folder))
+    var whole = whole
+    let (planned, spans) = try whole.planned(try await Footage(whole).sound().envelope(), beats: try await musicBeats(whole, folder))
+    var edit = planned
+    if result.lastPathComponent.contains(".no-music.") { edit.music = []; whole.music = [] }
     let asset = AVURLAsset(url: result, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     let sound = try await readSound(asset)
     var good = true
@@ -181,8 +185,8 @@ func writeSkill(_ style: Style, _ folder: URL) throws {
     try save(style, folder.appendingPathComponent("style.json"))
 }
 
-let draft = CommandLine.arguments.contains("--draft"), silent = CommandLine.arguments.contains("--silences"), mute = CommandLine.arguments.contains("--no-words")
-var words = CommandLine.arguments.dropFirst().filter { !["--draft", "--silences", "--no-words"].contains($0) }
+let draft = CommandLine.arguments.contains("--draft"), silent = CommandLine.arguments.contains("--silences"), mute = CommandLine.arguments.contains("--no-words"), bare = CommandLine.arguments.contains("--no-music")
+var words = CommandLine.arguments.dropFirst().filter { !["--draft", "--silences", "--no-words", "--no-music"].contains($0) }
 func option(_ name: String) -> String? {
     guard let i = words.firstIndex(of: name), i + 1 < words.count else { return nil }
     let v = words[i + 1]; words.removeSubrange(i...(i + 1)); return v
@@ -227,7 +231,9 @@ do {
         if FileManager.default.fileExists(atPath: target) { throw Failure("\(target) exists already. Rename it or choose another name with --out") }
         let style = try loadStyle()
         var (edit, footage) = try await gather(files, listen: !mute, language: language)
-        let chosen = form.map { ($0, "asked for") } ?? style.shape(width: 9, height: 16, seconds: 0)
+        // What was mostly held upright was meant to be upright.
+        let lying = footage.parts.filter { let s = $0.size.applying($0.turn); return abs(s.width) > abs(s.height) }.reduce(0) { $0 + $1.length }, flat = 2 * lying > footage.length
+        let chosen = form.map { ($0, "asked for") } ?? style.shape(width: flat ? 16 : 9, height: flat ? 9 : 16, seconds: footage.length)
         style.apply(to: &edit, chosen.0)
         if let p = await palette(footage) { style.colour(&edit.settings, from: p) }
         var beats: Beats?
@@ -249,11 +255,11 @@ do {
     case "render":
         let p = try path(1), edit = try load(p)
         // Beside the recording, called like the edit: several videos can come out of one recording.
-        let name = folder(edit.source).appendingPathComponent(stem(p)).path + (draft ? ".draft.mp4" : edit.settings.shape == .wide ? ".youtube.mp4" : ".reel.mp4")
-        try await render(edit, to: URL(fileURLWithPath: out ?? name), replace: out == nil, folder: folder(p), draft: draft)
+        let name = folder(edit.source).appendingPathComponent(stem(p)).path + (draft ? ".draft.mp4" : (edit.settings.shape == .wide ? ".youtube" : ".reel") + (bare ? ".no-music.mp4" : ".mp4"))
+        try await render(edit, to: URL(fileURLWithPath: out ?? name), replace: out == nil, folder: folder(p), draft: draft, mute: bare)
         for c in credits(edit, folder(p)) { print("Name in the post: \(c)") }
         // The first full render is what the person sees first. What changes afterwards is what can be learned.
-        if !draft, !FileManager.default.fileExists(atPath: proposal(of: p).path) { try save(edit, proposal(of: p)) }
+        if !draft, !bare, !FileManager.default.fileExists(atPath: proposal(of: p).path) { try save(edit, proposal(of: p)) }
     case "learn":
         let p = try path(1), first = proposal(of: p)
         guard FileManager.default.fileExists(atPath: first.path) else { throw Failure("there is no \(first.lastPathComponent): it is written by the first render") }

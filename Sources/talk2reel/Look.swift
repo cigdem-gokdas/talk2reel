@@ -29,9 +29,10 @@ func writeSheet(_ cells: [(CGImage, String)], to out: URL, columns: Int? = nil) 
     try data.write(to: out)
 }
 
-/// Tiny grey pictures, five a second.
-func tiny(_ footage: Footage, _ a: Double, _ b: Double) throws -> [(time: Double, grey: [Double])] {
-    let part = footage.parts[footage.index((a + b) / 2)], n = 48, reader = try AVAssetReader(asset: part.asset)
+/// Tiny grey pictures, five a second. Of heavy recordings (4K with many pictures a second) only the middle is read, which says as much.
+func tiny(_ footage: Footage, _ from: Double, _ till: Double) throws -> [(time: Double, grey: [Double])] {
+    let part = footage.parts[footage.index((from + till) / 2)], heavy = part.size.width * part.size.height * part.rate / (3840 * 2160 * 30)
+    let room = heavy > 1.1 ? max(0.5, min(till - from, 2 / heavy)) : till - from, a = (from + till - min(room, till - from)) / 2, b = a + min(room, till - from), n = 48, reader = try AVAssetReader(asset: part.asset)
     reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, a - part.start), preferredTimescale: 6000), end: CMTime(seconds: min(b - part.start, part.length), preferredTimescale: 6000))
     let output = AVAssetReaderTrackOutput(track: part.video, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelBufferWidthKey as String: n, kCVPixelBufferHeightKey as String: n])
     reader.add(output); reader.startReading()
@@ -184,6 +185,12 @@ func study(_ url: URL, language: String) async throws -> Example {
         let ear = try Listener.listen(sound), sure = ear.heard.map(\.music).reduce(0, +) / Double(max(1, ear.heard.count))
         // Measured: speech alone gives about 0.1, with quiet music under it about 0.24.
         facts.append(sure > 0.4 ? "music" : sure > 0.17 ? "perhaps quiet music under the voice, this is not certain" : "no music heard")
+        if sure > 0.4, cuts.count >= 6, case let b = sound.beats().times, b.count > 8 {
+            let step = (b.last! - b[0]) / Double(b.count - 1), on = cuts.filter { c in b.contains { abs($0 - c) < 0.07 } }.count
+            let share = Double(on) / Double(cuts.count), gaps = zip(cuts, cuts.dropFirst()).map { ($1 - $0) / step }.sorted()
+            // By chance a cut lies near a beat too, the more often the faster the music is.
+            facts.append(share > max(0.6, 0.14 / step + 0.25) ? String(format: "cuts lie on the beat (%.0f%%), usually %.0f beats apart", share * 100, max(1, gaps[gaps.count / 2])) : "cuts do not follow the beat")
+        }
         if let level = sound.loudness() { facts.append(String(format: "loudness %.0f LUFS", level)) }
         if let words = try? await recognise(sound, language: language), words.count > 20 {
             let fitted = refine(words, sound.envelope())

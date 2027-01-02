@@ -107,14 +107,13 @@ func recognise(_ sound: Sound, language: String) async throws -> [Item] {
     return try await collect.value
 }
 
-/// `clips` is empty for a single recording of somebody who talks. `listen` is false when only music is heard.
-func transcribe(_ footage: Footage, source: String, clips: [Recording] = [], listen: Bool = true, language: String) async throws -> Edit {
-    let sound = try await footage.sound()
-    if !listen { var e = Edit(source: source, language: language, duration: footage.length, items: []); e.clips = clips; return e }
+/// Everything that is heard in one recording: words with times, sounds without a word, and what kind of sound it is.
+func heard(_ sound: Sound, language: String) async throws -> [Item] {
     let env = sound.envelope()
+    guard (env.db.max() ?? -100) > -55 else { return [] }
     var words = try await recognise(sound, language: language)
-    // The recogniser sometimes skips a sentence. Play it every long unnamed sound once more, alone.
-    let missed = refine(words, env).filter { $0.kind == .sound && $0.end - $0.start >= 0.9 }
+    // The recogniser sometimes skips a sentence. Play it every long unnamed sound once more, alone. Without any word it is music or noise.
+    let missed = words.isEmpty ? [] : refine(words, env).filter { $0.kind == .sound && $0.end - $0.start >= 0.9 }
     for m in missed {
         let from = max(0, m.start - 0.15), to = min(Double(sound.frames) / Double(Sound.rate), m.end + 0.15)
         let a = Int(from * Double(Sound.rate)), b = Int(to * Double(Sound.rate))
@@ -125,17 +124,27 @@ func transcribe(_ footage: Footage, source: String, clips: [Recording] = [], lis
             if w.end - w.start > 0.04 { words.append(w) }
         }
     }
-    if words.isEmpty, clips.isEmpty { throw Failure("no \(language) speech found. For a video without words: talk2reel gather") }
-    let length = clips.isEmpty ? min(Double(sound.frames) / Double(Sound.rate), footage.length) : footage.length
-    var items = words.isEmpty ? [] : refine(words, env)
+    if words.isEmpty { return [] }
+    var items = refine(words, env)
     // Laughter or applause says more about a moment than "a sound".
     if let ear = try? Listener.listen(sound) {
         for i in items.indices where items[i].kind == .sound && items[i].end - items[i].start >= 0.5 { items[i].text = ear.name(items[i].start, items[i].end) ?? "" }
     }
-    // A noise in a recording without a word is not a mistake of a speaker.
-    if !clips.isEmpty { items = items.filter { i in clips.contains { r in i.start >= r.start && i.start < r.start + r.length && items.contains { $0.kind == .word && $0.start >= r.start && $0.start < r.start + r.length } } } }
+    return items
+}
+
+/// `clips` is empty for a single recording of somebody who talks. `listen` is false when only music is heard.
+func transcribe(_ footage: Footage, source: String, clips: [Recording] = [], listen: Bool = true, language: String) async throws -> Edit {
+    var items: [Item] = [], length = footage.length
+    // Each on its own: a quiet phone must not be measured against a loud stage.
+    if listen { for p in footage.parts where p.heard {
+        let sound = try await readSound(p.asset)
+        if clips.isEmpty { length = min(length, Double(sound.frames) / Double(Sound.rate)) }
+        items += try await heard(sound, language: language).map { var i = $0; i.start += p.start; i.end = min(i.end + p.start, p.start + max(p.length, 0.1) + 0.15); return i }.filter { $0.end > $0.start }
+    } }
+    if items.isEmpty, clips.isEmpty { throw Failure("no \(language) speech found. For a video without words: talk2reel gather") }
     var edit = Edit(source: source, language: language, duration: length, items: clips.isEmpty ? withSilences(items, duration: length) : withSilences(items, in: clips))
     edit.clips = clips
-    try await seeSilences(&edit, footage)
+    if !items.isEmpty { try await seeSilences(&edit, footage) }
     return edit
 }

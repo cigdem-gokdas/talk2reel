@@ -14,7 +14,7 @@ struct Footage: @unchecked Sendable {
     let parts: [Part]
     var length: Double { parts.last.map { $0.start + $0.length } ?? 0 }
 
-    static func isPicture(_ u: URL) -> Bool { ["jpg", "jpeg", "png", "heic", "webp", "tif", "tiff"].contains(u.pathExtension.lowercased()) }
+    static func isPicture(_ u: URL) -> Bool { Recording.isPhoto(u.path) }
 
     init(_ edit: Edit) async throws {
         var all: [Part] = []
